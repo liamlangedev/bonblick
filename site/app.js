@@ -164,13 +164,17 @@ $("form").addEventListener("submit", (event) => {
     ? "Prüfe deine Angaben im Umfrage-Tab. Den Code zeigt BK nach Abschluss an."
     : "Übertrage die oben angezeigten Werte in den Umfrage-Tab. Den Code zeigt BK nach Abschluss an.";
 });
-const result = new URLSearchParams(location.hash.slice(1)).get("code");
-if (result && /^[A-Z0-9][A-Z0-9-]{2,22}[A-Z0-9]$/i.test(result)) {
+function showReturnedCode() {
+  const result = new URLSearchParams(location.hash.slice(1)).get("code");
+  if (!result || !/^[A-Z0-9][A-Z0-9-]{2,22}[A-Z0-9]$/i.test(result)) return;
   history.replaceState(history.state, "", location.pathname + location.search);
   $("result").hidden = false;
   $("code").textContent = result;
+  $("copy-code").textContent = "Code kopieren";
   $("result").scrollIntoView();
 }
+window.addEventListener("hashchange", showReturnedCode);
+showReturnedCode();
 $("copy-code").addEventListener("click", async () => {
   try {
     await navigator.clipboard.writeText($("code").textContent);

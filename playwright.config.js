@@ -1,0 +1,12 @@
+import { defineConfig } from "@playwright/test";
+
+export default defineConfig({
+  testDir: "./e2e",
+  timeout: 90000,
+  use: { baseURL: "http://127.0.0.1:4173" },
+  webServer: {
+    command: "npm start",
+    url: "http://127.0.0.1:4173",
+    reuseExistingServer: false,
+  },
+});

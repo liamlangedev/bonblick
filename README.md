@@ -44,6 +44,7 @@ npm test                      # Parser, Papiererkennung, Profil, Formularhilfe (
 npx playwright install chromium
 npx playwright test          # mobiler Browsertest mit echter OCR
 npm run build                # baut dist/ inklusive Sprachmodell, WASM, Schriften
+node scripts/check-live.mjs  # prüft das Ausfüllen der echten Bonseite ohne Absenden
 ```
 
 ## Dateien

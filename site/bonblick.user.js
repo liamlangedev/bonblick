@@ -384,7 +384,7 @@
     check();
   }
 
-  function fillReceipt() {
+  async function fillReceipt() {
     const { restaurant, date, time, method } = session.receipt;
     const restaurantInput = document.querySelector(
       'input[name="spl_q_rbi_restaurant_num_txt"]',
@@ -408,6 +408,32 @@
     if (timeField instanceof HTMLSelectElement) {
       timeField.value = timeValue;
       timeField.dispatchEvent(new Event("change", { bubbles: true }));
+    } else if (timeField) {
+      // The live survey renders this field as a custom dropdown over a hidden input.
+      const group = timeField.closest("fieldset") || timeField.parentElement;
+      const hour = time.slice(0, 2);
+      const selected = () => timeField.value === timeValue;
+      await until(() => group.querySelector("[aria-haspopup]"), 5000);
+      for (let attempt = 0; attempt < 4 && !selected(); attempt++) {
+        const trigger = [...group.querySelectorAll("[aria-haspopup]")].find(
+          visible,
+        );
+        if (trigger?.getAttribute("aria-expanded") === "false") trigger.click();
+        const option = await until(
+          () =>
+            [
+              ...document.querySelectorAll(
+                '[role="menuitem"], [role="option"]',
+              ),
+            ].find(
+              (el) =>
+                visible(el) && el.textContent.trim().startsWith(`${hour}:00`),
+            ),
+          1200,
+        );
+        option?.click();
+        await until(selected, 500);
+      }
     }
     if (method) {
       const radio = document.querySelector(
@@ -424,7 +450,7 @@
     15000,
   );
   if (document.querySelector('input[name="spl_q_rbi_restaurant_num_txt"]'))
-    fillReceipt();
+    await fillReceipt();
   fillQuestions(session.profile);
   if (session.auto) await advance();
   else if (session.profile)

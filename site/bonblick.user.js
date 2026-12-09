@@ -1,7 +1,9 @@
 // ==UserScript==
 // @name         Bonblick · BK-Formularhilfe
 // @namespace    https://liamlangedev.github.io/bonblick/
-// @version      1.0.0
+// @version      1.0.1
+// @updateURL    https://liamlangedev.github.io/bonblick/bonblick.user.js
+// @downloadURL  https://liamlangedev.github.io/bonblick/bonblick.user.js
 // @description  Übernimmt geprüfte Besuchsdaten aus Bonblick in die deutsche BK-Umfrage.
 // @match        https://survey3.medallia.eu/*
 // @match        https://liamlangedev.github.io/bonblick/*
@@ -165,22 +167,37 @@
     timeField.dispatchEvent(new Event("change", { bubbles: true }));
   } else if (timeField) {
     const group = timeField.closest("fieldset") || timeField.parentElement;
-    const visible = (el) => el.getClientRects().length > 0;
-    const trigger = [...group.querySelectorAll("[aria-haspopup]")].find(
-      visible,
-    );
-    if (trigger) {
-      trigger.click();
-      const option = await until(() =>
-        [
-          ...document.querySelectorAll('[role="menuitem"], [role="option"]'),
-        ].find(
-          (el) => visible(el) && el.textContent.trim().startsWith(`${hour}:00`),
-        ),
+    const visible = (el) => {
+      const rect = el.getBoundingClientRect();
+      return (
+        rect.width > 0 &&
+        rect.height > 0 &&
+        getComputedStyle(el).visibility === "visible"
+      );
+    };
+    const selected = () =>
+      document.querySelector('[name="dd_q_rbi_visit_time_enum"]')?.value ===
+      timeValue;
+    // The desktop and mobile menus can both be mounted while the survey
+    // initializes. Re-resolve the visible control and verify the committed value.
+    await until(() => group.querySelector("[aria-haspopup]"));
+    for (let attempt = 0; attempt < 4 && !selected(); attempt++) {
+      const trigger = [...group.querySelectorAll("[aria-haspopup]")].find(
+        visible,
+      );
+      if (trigger?.getAttribute("aria-expanded") === "false") trigger.click();
+      const option = await until(
+        () =>
+          [
+            ...document.querySelectorAll('[role="menuitem"], [role="option"]'),
+          ].find(
+            (el) =>
+              visible(el) && el.textContent.trim().startsWith(`${hour}:00`),
+          ),
+        900,
       );
       option?.click();
-      if (!option && trigger.getAttribute("aria-expanded") === "true")
-        trigger.click();
+      await until(selected, 400);
     }
   }
   if (

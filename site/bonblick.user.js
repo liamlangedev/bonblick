@@ -1,7 +1,9 @@
 // ==UserScript==
 // @name         Bonblick · BK-Formularhilfe
-// @namespace    bonblick.local
+// @namespace    https://liamlangedev.github.io/bonblick/
 // @version      1.1.0
+// @updateURL    https://liamlangedev.github.io/bonblick/bonblick.user.js
+// @downloadURL  https://liamlangedev.github.io/bonblick/bonblick.user.js
 // @description  Trägt Besuchsdaten und dein gespeichertes Antwortprofil in die BK-Umfrage ein und holt den Validierungscode.
 // @match        *://*/*
 // @grant        none
@@ -11,7 +13,7 @@
 
 (async function () {
   "use strict";
-  const HOME = "http://localhost:4173/";
+  const HOME = "https://liamlangedev.github.io/bonblick/";
   const SURVEY_ORIGIN = "https://survey3.medallia.eu";
   const SESSION_KEY = "bonblick-survey-v1";
   const MAX_AGE = 90 * 60 * 1000;

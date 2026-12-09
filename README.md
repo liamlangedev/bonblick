@@ -2,7 +2,9 @@
 
 # Bonblick
 
-Privates Werkzeug: BK-Kassenbon fotografieren, Besuchsdaten und das gespeicherte Antwortprofil werden in die Gästebefragung eingetragen, die Pflichtseiten automatisch weitergeklickt und der Validierungscode zurückgeholt. Foto und Texterkennung bleiben auf dem Gerät.
+**[Bonblick öffnen ↗](https://liamlangedev.github.io/bonblick/)** · [Formularhilfe installieren](https://liamlangedev.github.io/bonblick/bonblick.user.js)
+
+Werkzeug: BK-Kassenbon fotografieren, Besuchsdaten und das gespeicherte Antwortprofil werden in die Gästebefragung eingetragen, die Pflichtseiten automatisch weitergeklickt und der Validierungscode zurückgeholt. Foto und Texterkennung bleiben auf dem Gerät.
 
 ## Ablauf
 
@@ -21,7 +23,11 @@ Privates Werkzeug: BK-Kassenbon fotografieren, Besuchsdaten und das gespeicherte
 - **Weiterklicken:** Die Formularhilfe klickt nur den bekannten Survey-Button (`#buttonNext`/`forward_main-pager`), prüft vorher sichtbare Pflichtfelder und wiederholt nichts, wenn BK auf der Seite bleibt.
 - **Code:** Ein MutationObserver sucht beschriftete Codes (`Validierungscode`, `Gutscheincode`, …) und verlangt mindestens eine Ziffer.
 
-## Lokal starten (empfohlen bei privatem Repo)
+## Veröffentlichung
+
+Jeder Push auf `main` prüft, baut und veröffentlicht `dist/` über GitHub Pages. Die Seite läuft unter `https://liamlangedev.github.io/bonblick/`.
+
+## Lokal starten
 
 ```sh
 npm ci
@@ -29,7 +35,7 @@ npm run build
 npm start
 ```
 
-`npm start` dient `dist/` auf allen Netzwerkschnittstellen und gibt die lokale sowie die LAN-Adresse aus. Auf dem Handy im selben WLAN die LAN-Adresse öffnen. Der Userscript erkennt Seiten mit Port 4173 und funktioniert dort genauso. Für die Umfrage selbst bleibt die Installation der Formularhilfe nötig, weil sie auf `survey3.medallia.eu` laufen muss.
+`npm start` dient `dist/` auf allen Netzwerkschnittstellen und gibt die lokale sowie die LAN-Adresse aus. Auf dem Handy im selben WLAN die LAN-Adresse öffnen. Der Userscript erkennt Seiten mit Port 4173 ebenfalls. Für die Umfrage selbst bleibt die Installation der Formularhilfe nötig, weil sie auf `survey3.medallia.eu` laufen muss.
 
 ## Tests
 

@@ -41,6 +41,7 @@ test("öffnet nach der Fotoauswahl mit aktivem Helfer direkt die vorausgefüllte
   await page.addInitScript(() => {
     document.addEventListener("DOMContentLoaded", () => {
       document.documentElement.dataset.bonblickHelfer = "1";
+      document.documentElement.dataset.bonblickAdvance = "1";
       document.dispatchEvent(new Event("bonblick-ready"));
     });
   });
@@ -57,6 +58,7 @@ test("öffnet nach der Fotoauswahl mit aktivem Helfer direkt die vorausgefüllte
     date: "2025-12-08",
     time: "12:48",
     method: "1",
+    advance: "1",
   });
 });
 
@@ -76,6 +78,9 @@ for (const method of ["", "6"]) {
     const advance = page.getByRole("checkbox", {
       name: "Direkt zu den Feedbackfragen",
     });
+    await expect(advance).toBeChecked();
+    await advance.uncheck();
+    await page.reload();
     await expect(advance).not.toBeChecked();
     await advance.check();
     await page.reload();
@@ -98,6 +103,7 @@ for (const method of ["", "6"]) {
     await page.addInitScript(() =>
       document.addEventListener("DOMContentLoaded", () => {
         document.documentElement.dataset.bonblickHelfer = "1";
+        document.documentElement.dataset.bonblickAdvance = "1";
         document.dispatchEvent(new Event("bonblick-ready"));
       }),
     );

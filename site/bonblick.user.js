@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bonblick · BK-Formularhilfe
 // @namespace    https://liamlangedev.github.io/bonblick/
-// @version      1.0.2
+// @version      1.0.3
 // @updateURL    https://liamlangedev.github.io/bonblick/bonblick.user.js
 // @downloadURL  https://liamlangedev.github.io/bonblick/bonblick.user.js
 // @description  Übernimmt geprüfte Besuchsdaten aus Bonblick in die deutsche BK-Umfrage.
@@ -19,6 +19,7 @@
     location.pathname.startsWith("/bonblick/")
   ) {
     document.documentElement.dataset.bonblickHelfer = "1";
+    document.documentElement.dataset.bonblickAdvance = "1";
     document.dispatchEvent(new Event("bonblick-ready"));
     return;
   }
@@ -222,29 +223,42 @@
     return;
   }
   const form = restaurantInput.form;
-  const next = form?.querySelector(
-    'button#buttonNext[type="submit"][name="forward_main-pager"]',
-  );
   // Only advance the known receipt page, once per handoff. Never click a
   // different button, retry a submission, or answer a feedback question.
-  if (
-    advance &&
-    next &&
-    !next.matches(':disabled, [aria-disabled="true"]') &&
-    dateInput?.form === form &&
-    timeField?.form === form &&
-    radio?.form === form &&
-    restaurantInput.value === restaurant &&
-    dateInput.value === expectedDate &&
-    timeField.value === timeValue &&
-    radio.checked &&
-    form.checkValidity() &&
-    !form.querySelector('[aria-invalid="true"]')
-  ) {
-    next.click();
-    return;
+  if (advance && form) {
+    const readyButton = () => {
+      if (
+        !form.isConnected ||
+        dateInput?.form !== form ||
+        timeField?.form !== form ||
+        radio?.form !== form ||
+        restaurantInput.value !== restaurant ||
+        dateInput.value !== expectedDate ||
+        timeField.value !== timeValue ||
+        !radio.checked ||
+        form.querySelector(':invalid, [aria-invalid="true"]')
+      )
+        return null;
+      return form.querySelector(
+        'button#buttonNext[type="submit"][name="forward_main-pager"]:not(:disabled, [aria-disabled="true"])',
+      );
+    };
+    const next = readyButton() || (await until(readyButton, 1800));
+    if (next) {
+      next.click();
+      setTimeout(() => {
+        if (document.contains(restaurantInput) && readyButton() === next) {
+          showStatus(
+            "BK ist auf der Bonseite geblieben. Prüfe die Meldung im Formular und tippe bei Bedarf auf „Weiter“.",
+          );
+        }
+      }, 4500);
+      return;
+    }
   }
   showStatus(
-    "Besuchsdaten eingetragen. Prüfe die Angaben und fahre mit deinem Feedback fort.",
+    advance
+      ? "Automatisches Weiter nicht möglich. Prüfe die Pflichtfelder und tippe auf „Weiter“."
+      : "Besuchsdaten eingetragen. Prüfe die Angaben und fahre mit deinem Feedback fort.",
   );
 })();

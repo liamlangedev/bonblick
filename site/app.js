@@ -8,14 +8,14 @@ function savedCheckbox(id) {
   const checkbox = $(id);
   const key = `bonblick-${id}`;
   try {
-    checkbox.checked = localStorage.getItem(key) === "1";
+    const saved = localStorage.getItem(key);
+    if (saved !== null) checkbox.checked = saved === "1";
   } catch {
     /* The setting still works in this tab. */
   }
   checkbox.addEventListener("change", () => {
     try {
-      if (checkbox.checked) localStorage.setItem(key, "1");
-      else localStorage.removeItem(key);
+      localStorage.setItem(key, checkbox.checked ? "1" : "0");
     } catch {
       /* Storage is optional. */
     }
@@ -29,11 +29,14 @@ let previewUrl,
   busy = false;
 
 function openWithHelper() {
-  if (!pendingVisit || document.documentElement.dataset.bonblickHelfer !== "1")
+  const helper = document.documentElement.dataset;
+  if (!pendingVisit || helper.bonblickHelfer !== "1") return false;
+  const method = pendingVisit.method || (terminalDefault.checked ? "1" : "");
+  if (autoAdvance.checked && method && helper.bonblickAdvance !== "1")
     return false;
   const target = surveyLink({
     ...pendingVisit,
-    method: pendingVisit.method || (terminalDefault.checked ? "1" : ""),
+    method,
     ...(autoAdvance.checked ? { advance: "1" } : {}),
   });
   pendingVisit = null;
@@ -73,8 +76,13 @@ function showVisit(values, isDemo) {
   } else if (isDemo) {
     $("status").textContent = "Musterbon erkannt.";
   } else if (!openWithHelper()) {
-    $("status").textContent =
-      "Bon erkannt. Aktiviere einmal die Formularhilfe, damit die Daten automatisch bei BK ankommen.";
+    const outdated = document.documentElement.dataset.bonblickHelfer === "1";
+    $("status").textContent = outdated
+      ? "Bon erkannt. Aktualisiere die Formularhilfe, damit Weiter automatisch funktioniert."
+      : "Bon erkannt. Aktiviere die Formularhilfe, damit die Daten automatisch bei BK ankommen.";
+    $("setup").textContent = outdated
+      ? "Formularhilfe aktualisieren"
+      : "Automatisches Ausfüllen einrichten";
     $("setup").hidden = false;
     $("open-survey").href = SURVEY;
     $("open-survey").hidden = false;
@@ -142,6 +150,8 @@ for (const id of ["camera", "gallery"])
     event.target.value = "";
     void scan(file);
   });
+autoAdvance.addEventListener("change", openWithHelper);
+terminalDefault.addEventListener("change", openWithHelper);
 $("help").addEventListener("click", () => $("guide").showModal());
 $("close").addEventListener("click", () => $("guide").close());
 $("setup").addEventListener("click", () => {

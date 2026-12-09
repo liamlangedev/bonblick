@@ -7,20 +7,11 @@
     <meta name="referrer" content="no-referrer" />
     <meta
       name="description"
-      content="Bon fotografieren. Bonblick erkennt den Beleg und liest die Daten fürs BK-Feedback direkt auf deinem Gerät."
+      content="Bon fotografieren. Bonblick trägt deine Besuchsdaten und dein Antwortprofil in die BK-Umfrage ein und holt den Validierungscode."
     />
-    <meta property="og:title" content="Bonblick · Dein Bonscanner" />
-    <meta
-      property="og:description"
-      content="Vom Foto ins BK-Feedback. Dein Bon bleibt auf deinem Gerät."
-    />
-    <meta
-      property="og:image"
-      content="https://liamlangedev.github.io/bonblick/media/social.png"
-    />
-    <title>Bonblick · Dein Bonscanner</title>
+    <title>Bonblick · Bon rein, Code raus</title>
     <link rel="icon" href="media/logo.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="style.css?v=4" />
+    <link rel="stylesheet" href="style.css?v=6" />
   </head>
   <body>
     <header>
@@ -29,18 +20,17 @@
           ><img src="media/logo.svg" width="36" height="36" alt="" />Bonblick</a
         >
         <nav>
-          <button type="button" id="help">Hilfe</button
-          ><a href="https://github.com/liamlangedev/bonblick">GitHub ↗</a>
+          <button type="button" id="help">Hilfe</button>
         </nav>
       </div>
     </header>
     <main class="wrap">
       <section id="start" class="hero" aria-labelledby="headline">
         <div class="intro">
-          <h1 id="headline">Zeig mal<br /><em>deinen Bon.</em></h1>
+          <h1 id="headline">Bon rein,<br /><em>Code raus.</em></h1>
           <p>
-            Fotografiere deinen BK-Bon. Bonblick schneidet ihn zu und liest die
-            Besuchsdaten.
+            Ein Foto. Bonblick trägt Besuchsdaten und dein Antwortprofil ein,
+            klickt die Umfrage durch und zeigt den Gratis-Code.
           </p>
           <div class="actions">
             <label class="button primary" for="camera"
@@ -55,16 +45,6 @@
             /><label class="button secondary" for="gallery"
               >Bild auswählen</label
             ><input class="file" id="gallery" type="file" accept="image/*" />
-          </div>
-          <div class="scan-preferences">
-            <label class="terminal-pref"
-              ><input type="checkbox" id="terminal-default" /> Standard:
-              Bestellterminal</label
-            >
-            <label class="terminal-pref"
-              ><input type="checkbox" id="auto-advance" checked /> Direkt zu den
-              Feedbackfragen</label
-            >
           </div>
           <p class="privacy">
             <span aria-hidden="true">◉</span> Dein Foto bleibt auf deinem Gerät.
@@ -98,30 +78,59 @@
         hidden
       ></progress>
       <section
-        id="visit"
+        id="profile-card"
+        class="panel profile-card"
+        aria-labelledby="profile-title"
+      >
+        <div>
+          <span class="eyebrow" id="profile-title">Dein Profil</span>
+          <p id="profile-line"></p>
+          <p id="profile-mode" class="small"></p>
+        </div>
+        <div class="profile-actions">
+          <button class="button secondary" id="profile-edit" type="button">
+            Profil bearbeiten
+          </button>
+          <button class="button secondary" id="profile-random" type="button">
+            Zufällig
+          </button>
+          <label class="terminal-pref"
+            ><input type="checkbox" id="auto-mode" /><span id="auto-mode-label"
+              >Automatisch ausfüllen</span
+            ></label
+          >
+        </div>
+      </section>
+      <section
         class="panel"
+        id="visit"
         aria-label="Gelesene Besuchsdaten"
         hidden
       >
         <p id="summary"></p>
         <div class="actions">
           <button class="button primary" id="setup" type="button" hidden>
-            Automatisches Ausfüllen einrichten</button
+            Formularhilfe installieren</button
           ><a id="open-survey" hidden>BK-Umfrage öffnen ↗</a>
         </div>
       </section>
       <section id="result" class="panel" hidden>
-        <h2>Dein BK-Code</h2>
-        <output id="code"></output
-        ><button id="copy-code" type="button" class="button secondary">
-          Code kopieren
-        </button>
-        <p>Trage den Code wie auf deinem Bon angegeben ein.</p>
+        <h2>Dein Gratis-Code</h2>
+        <output id="code"></output>
+        <div class="actions">
+          <button id="copy-code" type="button" class="button secondary">
+            Code kopieren
+          </button>
+        </div>
+        <p>
+          Trage den Code bei deinem nächsten Besuch vorne auf den Kassenbon.
+        </p>
       </section>
     </main>
     <footer>
       <div class="wrap">
-        <span>Bonblick</span><span>Unabhängiges Projekt für BK-Gäste</span>
+        <span>Bonblick</span
+        ><span>Privatprojekt, keine offizielle BK-Seite</span>
       </div>
     </footer>
     <dialog id="guide" aria-labelledby="guide-title">
@@ -130,12 +139,12 @@
         <button id="close" aria-label="Schließen">×</button>
       </div>
       <p>
-        Foto aufnehmen oder auswählen. Sobald Bonblick Filiale, Datum und
-        Uhrzeit gelesen hat, öffnet die eingerichtete Formularhilfe die
-        BK-Umfrage mit den Besuchsdaten.
+        Foto aufnehmen. Bonblick liest Filiale, Datum und Uhrzeit und öffnet die
+        Umfrage. Die Formularhilfe trägt dein Profil ein, klickt die
+        Pflichtseiten durch und holt den Validierungscode zurück.
       </p>
       <details id="install">
-        <summary>Automatisches Ausfüllen einrichten</summary>
+        <summary>Formularhilfe einrichten</summary>
         <p>
           Installiere einmal einen Userscript-Manager, etwa
           <a
@@ -161,14 +170,124 @@
           >Formularhilfe installieren ↗</a
         >
       </details>
-      <p>
-        BK fragt dich nach deinem Besuch und zeigt nach erfolgreicher Teilnahme
-        den Code an.
+      <p class="small">
+        Ohne Formularhilfe werden nur die Besuchsdaten erkannt. Restliche Fragen
+        und der Code bleiben auf der BK-Seite.
       </p>
       <button id="demo" type="button" class="inline">
         Mit Musterbon testen
       </button>
     </dialog>
-    <script type="module" src="app.js?v=5"></script>
+    <dialog id="editor" aria-labelledby="editor-title">
+      <form id="editor-form" method="dialog">
+        <div class="dialog-head">
+          <h2 id="editor-title">Profil</h2>
+          <button id="editor-cancel" type="button" aria-label="Schließen">
+            ×
+          </button>
+        </div>
+        <p class="small">
+          Diese Antworten trägt Bonblick bei jeder Umfrage ein. Fragen, die
+          nicht abgedeckt sind, bekommen die erste Option.
+        </p>
+        <div class="rating-grid">
+          <label
+            >Bestellgenauigkeit
+            <select id="rating-order">
+              <option>1</option>
+              <option>2</option>
+              <option>3</option>
+              <option>4</option>
+              <option>5</option>
+            </select>
+          </label>
+          <label
+            >Sauberkeit
+            <select id="rating-restaurant">
+              <option>1</option>
+              <option>2</option>
+              <option>3</option>
+              <option>4</option>
+              <option>5</option>
+            </select>
+          </label>
+          <label
+            >Preis-Leistung
+            <select id="rating-price">
+              <option>1</option>
+              <option>2</option>
+              <option>3</option>
+              <option>4</option>
+              <option>5</option>
+            </select>
+          </label>
+          <label
+            >Servicegeschwindigkeit
+            <select id="rating-speed">
+              <option>1</option>
+              <option>2</option>
+              <option>3</option>
+              <option>4</option>
+              <option>5</option>
+            </select>
+          </label>
+          <label
+            >Freundlichkeit
+            <select id="rating-staff">
+              <option>1</option>
+              <option>2</option>
+              <option>3</option>
+              <option>4</option>
+              <option>5</option>
+            </select>
+          </label>
+          <label
+            >Andere Sternebewertungen
+            <select id="rating-standard">
+              <option>1</option>
+              <option>2</option>
+              <option>3</option>
+              <option>4</option>
+              <option>5</option>
+            </select>
+          </label>
+        </div>
+        <label class="range-row"
+          >Weiterempfehlung
+          <input id="editor-recommend" type="range" min="0" max="10" step="1" />
+          <output id="editor-recommend-value"></output>
+        </label>
+        <label
+          >Klasse-Produkt
+          <select id="editor-product"></select>
+        </label>
+        <label
+          >Bestellweg
+          <select id="editor-order">
+            <option value="1">Bestellterminal</option>
+            <option value="2">An der Theke</option>
+            <option value="3">Mobile Bestellung am Tisch</option>
+            <option value="4">Mobile Bestellung zur Abholung</option>
+            <option value="5">Telefonisch</option>
+            <option value="6">Drive-in</option>
+            <option value="7">Lieferpartner</option>
+            <option value="8">Burger King-Liefer-App</option>
+          </select>
+        </label>
+        <label
+          >Kommentar (optional)
+          <textarea
+            id="editor-comment"
+            rows="3"
+            maxlength="300"
+            placeholder="Was hat dir gefallen?"
+          ></textarea>
+        </label>
+        <div class="actions">
+          <button class="button primary" type="submit">Profil speichern</button>
+        </div>
+      </form>
+    </dialog>
+    <script type="module" src="app.js?v=6"></script>
   </body>
 </html>

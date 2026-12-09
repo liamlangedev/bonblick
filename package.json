@@ -7,7 +7,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "node --test",
-    "start": "python3 -m http.server 4173 --directory dist --bind 127.0.0.1"
+    "start": "node scripts/serve.mjs dist"
   },
   "engines": {
     "node": ">=22"

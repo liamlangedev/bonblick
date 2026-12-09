@@ -2,7 +2,14 @@ import { test, expect, devices } from "@playwright/test";
 
 test.use({ ...devices["Pixel 7"], defaultBrowserType: "chromium" });
 
-test("liest das Musterbild im mobilen Browser lokal und zeigt den zurückgegebenen Code", async ({
+const helper = () =>
+  document.addEventListener("DOMContentLoaded", () => {
+    document.documentElement.dataset.bonblickHelfer = "1";
+    document.documentElement.dataset.bonblickAdvance = "1";
+    document.dispatchEvent(new Event("bonblick-ready"));
+  });
+
+test("liest einen Bon lokal, zeigt das Profil und den zurückgegebenen Code", async ({
   page,
   baseURL,
 }) => {
@@ -16,15 +23,16 @@ test("liest das Musterbild im mobilen Browser lokal und zeigt den zurückgegeben
       external.push(url.origin);
   });
   await page.goto("/");
+  await expect(page.locator("#profile-line")).toContainText("4/5");
   await page.getByRole("button", { name: "Hilfe" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.getByRole("button", { name: "Mit Musterbon testen" }).click();
   await expect(page.locator("#summary")).toHaveText(
     "BK-04217 · 08.12.2025 · 12:48 Uhr",
-    { timeout: 60000 },
+    {
+      timeout: 60000,
+    },
   );
-  await expect(page.locator("#setup")).toBeHidden();
-  await expect(page.locator("#open-survey")).toBeHidden();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -35,82 +43,47 @@ test("liest das Musterbild im mobilen Browser lokal und zeigt den zurückgegeben
   expect(external).toEqual([]);
 });
 
-test("öffnet nach der Fotoauswahl mit aktivem Helfer direkt die vorausgefüllte Umfrage", async ({
+test("speichert Profiländerungen und schickt sie mit der Umfrage mit", async ({
   page,
 }) => {
-  await page.addInitScript(() => {
-    document.addEventListener("DOMContentLoaded", () => {
-      document.documentElement.dataset.bonblickHelfer = "1";
-      document.documentElement.dataset.bonblickAdvance = "1";
-      document.dispatchEvent(new Event("bonblick-ready"));
-    });
-  });
+  await page.addInitScript(helper);
   await page.route("https://survey3.medallia.eu/**", (route) =>
     route.fulfill({ contentType: "text/html", body: "<p>Testumfrage</p>" }),
   );
   await page.goto("/");
+  await page.getByRole("button", { name: "Profil bearbeiten" }).click();
+  await page.locator("#rating-speed").selectOption("2");
+  await page.locator("#editor-product").selectOption("Big King");
+  await page.locator("#editor-comment").fill("Team war top.");
+  await page.getByRole("button", { name: "Profil speichern" }).click();
+  await expect(page.locator("#profile-line")).toContainText("Big King");
+  await page.reload();
+  await expect(page.locator("#profile-line")).toContainText("Big King");
   await page.locator("#gallery").setInputFiles("site/media/musterbon.png");
   await page.waitForURL("https://survey3.medallia.eu/**", { timeout: 60000 });
   const handoff = new URLSearchParams(new URL(page.url()).hash.slice(1));
-  expect(Object.fromEntries(handoff)).toEqual({
-    bonblick: "1",
-    restaurant: "04217",
-    date: "2025-12-08",
-    time: "12:48",
-    method: "1",
-    advance: "1",
-  });
+  expect(handoff.get("restaurant")).toBe("04217");
+  expect(handoff.get("method")).toBe("1");
+  expect(handoff.get("advance")).toBe("1");
+  const profile = JSON.parse(
+    Buffer.from(
+      handoff.get("p").replace(/-/g, "+").replace(/_/g, "/"),
+      "base64",
+    ).toString("utf8"),
+  );
+  expect(profile.ratings.speed).toBe(2);
+  expect(profile.products).toEqual(["Big King"]);
+  expect(profile.comment).toBe("Team war top.");
+  expect(profile.mode).toBe("profil");
 });
 
-for (const method of ["", "6"]) {
-  test(`merkt sich die Terminal-Voreinstellung und behält einen erkannten Bestellweg (${method || "kein Aufdruck"})`, async ({
-    page,
-  }) => {
-    await page.route("https://survey3.medallia.eu/**", (route) =>
-      route.fulfill({ contentType: "text/html", body: "<p>Testumfrage</p>" }),
-    );
-    await page.goto("/");
-    const terminal = page.getByRole("checkbox", {
-      name: "Standard: Bestellterminal",
-    });
-    await expect(terminal).not.toBeChecked();
-    await terminal.check();
-    const advance = page.getByRole("checkbox", {
-      name: "Direkt zu den Feedbackfragen",
-    });
-    await expect(advance).toBeChecked();
-    await advance.uncheck();
-    await page.reload();
-    await expect(advance).not.toBeChecked();
-    await advance.check();
-    await page.reload();
-    await expect(terminal).toBeChecked();
-    await expect(advance).toBeChecked();
-    await page.evaluate((method) => {
-      sessionStorage.setItem(
-        "bonblick-setup-visit",
-        JSON.stringify({
-          values: {
-            restaurant: "04217",
-            date: "2025-12-08",
-            time: "12:48",
-            method,
-          },
-          until: Date.now() + 600000,
-        }),
-      );
-    }, method);
-    await page.addInitScript(() =>
-      document.addEventListener("DOMContentLoaded", () => {
-        document.documentElement.dataset.bonblickHelfer = "1";
-        document.documentElement.dataset.bonblickAdvance = "1";
-        document.dispatchEvent(new Event("bonblick-ready"));
-      }),
-    );
-    await page.reload({ waitUntil: "commit" });
-    await page.waitForURL("https://survey3.medallia.eu/**");
-    const handoff = new URLSearchParams(new URL(page.url()).hash.slice(1));
-    expect(handoff.get("method")).toBe(method || "1");
-    expect(handoff.get("advance")).toBe("1");
-  });
-}
+test("wechselt mit einem Klick auf Zufallsantworten", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Zufällig" }).click();
+  await expect(page.locator("#profile-mode")).toContainText("Zufallsantworten");
+  await page.getByRole("checkbox", { name: /Automatisch/ }).uncheck();
+  await page.reload();
+  await expect(
+    page.getByRole("checkbox", { name: /Nur Besuchsdaten/ }),
+  ).not.toBeChecked();
+});

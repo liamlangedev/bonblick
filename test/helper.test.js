@@ -3,130 +3,111 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import { SURVEY } from "../site/receipt.js";
+import { defaultProfile, encodeProfile } from "../site/profile.js";
 
 const script = readFileSync(
   new URL("../site/bonblick.user.js", import.meta.url),
   "utf8",
 );
-const form = `<form><input name="spl_q_rbi_restaurant_num_txt"><input name="cal_q_rbi_visit_date" placeholder="DD-MM-YYYY"><select name="dd_q_rbi_visit_time_enum"><option value=""></option><option value="13">12:00 – 12:59</option></select><input type="radio" name="onf_q_rbi_order_method_enum" value="6"></form>`;
-test("übernimmt Besuchsdaten und erkennt den von der Umfrage angezeigten Code", async () => {
-  const dom = new JSDOM(form, {
-    url:
-      SURVEY +
-      "#bonblick=1&restaurant=04217&date=2025-12-08&time=12:48&method=6",
+const receiptForm = `<main><form><fieldset><legend>Erforderlich</legend><input name="spl_q_rbi_restaurant_num_txt"></fieldset><fieldset><legend>Erforderlich</legend><input name="cal_q_rbi_visit_date" placeholder="DD-MM-YYYY"></fieldset><fieldset><legend>Erforderlich</legend><select name="dd_q_rbi_visit_time_enum"><option value=""></option><option value="13">12:00 – 12:59</option></select></fieldset><fieldset><legend>Erforderlich</legend><input type="radio" name="onf_q_rbi_order_method_enum" value="6"></fieldset><button id="buttonNext" name="forward_main-pager" type="submit">Weiter</button></form></main>`;
+const questionForm = `<main><form><fieldset><legend>Erforderlich Bitte bewerten Sie die Bestellgenauigkeit</legend>${[1, 2, 3, 4, 5].map((n) => `<input type="radio" name="q_rbi_rating" value="${n}">`).join("")}</fieldset><fieldset><legend>Erforderlich Wie zufrieden?</legend><input type="radio" name="q_rbi_choice" value="a"><input type="radio" name="q_rbi_choice" value="b"></fieldset><fieldset><legend>Erforderlich Was hat Ihnen am besten gefallen?</legend><textarea name="q_rbi_comment" required></textarea></fieldset><button id="buttonNext" type="submit">Weiter</button></form></main>`;
+
+function geometry(w) {
+  // jsdom has no layout engine; the helper only acts on visible controls.
+  w.Element.prototype.getBoundingClientRect = () => ({
+    width: 100,
+    height: 20,
+    top: 0,
+    left: 0,
+    right: 100,
+    bottom: 20,
+  });
+}
+
+function survey(run, extra = "") {
+  const profile = encodeProfile(defaultProfile());
+  const dom = new JSDOM(run === "receipt" ? receiptForm : questionForm, {
+    url: `${SURVEY}#bonblick=1&restaurant=04217&date=2025-12-08&time=12:48&method=6&advance=1&return=0&p=${profile}${extra}`,
     runScripts: "outside-only",
   });
+  geometry(dom.window);
+  return dom;
+}
+const clickNext = (w) => {
+  const form = w.document.querySelector("form");
+  let clicks = 0;
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    ++clicks;
+  });
+  return () => clicks;
+};
+
+test("trägt die Besuchsdaten in die erste Seite ein und klickt Weiter", async () => {
+  const dom = survey("receipt");
   const w = dom.window;
   try {
+    const clicks = clickNext(w);
     await w.eval(script);
     const fields = w.document.forms[0].elements;
     assert.equal(fields.spl_q_rbi_restaurant_num_txt.value, "04217");
     assert.equal(fields.cal_q_rbi_visit_date.value, "08-12-2025");
     assert.equal(fields.dd_q_rbi_visit_time_enum.value, "13");
     assert.equal(fields.onf_q_rbi_order_method_enum.checked, true);
-    assert.equal(w.location.hash, "");
-    w.document.body.replaceChildren(
-      w.document.createTextNode(
-        "Vielen Dank! Ihr Gutscheincode lautet: TEST-01234",
-      ),
-    );
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    assert.equal(w.document.querySelector("a").hash, "#code=TEST-01234");
+    assert.equal(w.location.hash.slice(1).includes("bonblick"), false);
+    assert.ok(clicks() >= 1);
   } finally {
     w.close();
   }
 });
-test("wiederholt die Uhrzeitauswahl, wenn die Umfrage den ersten Klick nicht übernimmt", async () => {
-  const dropdown = `<fieldset><button type="button" aria-haspopup="true" aria-expanded="true">Zeit</button><input type="hidden" name="dd_q_rbi_visit_time_enum"><ul><li role="menuitem">12:00 – 12:59</li></ul></fieldset>`;
-  const dom = new JSDOM(form.replace(/<select.*?<\/select>/, dropdown), {
-    url:
-      SURVEY +
-      "#bonblick=1&restaurant=04217&date=2025-12-08&time=12:48&method=6",
+
+test("trägt das Profil in die Sternchenfragen und klickt durch", async () => {
+  const dom = survey("question");
+  const w = dom.window;
+  try {
+    const clicks = clickNext(w);
+    await w.eval(script);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    const stars = [...w.document.querySelectorAll('input[name="q_rbi_rating"]')];
+    assert.equal(stars.find((el) => el.checked)?.value, "4");
+    const choice = [...w.document.querySelectorAll('input[name="q_rbi_choice"]')];
+    assert.equal(choice.filter((el) => el.checked).length, 1);
+    // A required open question without a stored answer blocks the advance.
+    assert.equal(clicks(), 0);
+    assert.match(w.document.querySelector("aside").textContent, /Hier fehlt/);
+  } finally {
+    w.close();
+  }
+});
+
+test("füllt auch offene Pflichtfelder im Zufallsmodus", async () => {
+  const profile = { ...defaultProfile(), mode: "random", comment: "" };
+  const url = `${SURVEY}#bonblick=1&restaurant=04217&date=2025-12-08&time=12:48&method=6&advance=1&return=0&p=${encodeProfile(profile)}`;
+  const dom = new JSDOM(questionForm, { url, runScripts: "outside-only" });
+  geometry(dom.window);
+  const w = dom.window;
+  try {
+    const clicks = clickNext(w);
+    await w.eval(script);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    assert.ok(w.document.querySelector('textarea[name="q_rbi_comment"]').value.length > 3);
+    assert.ok(clicks() >= 1);
+  } finally {
+    w.close();
+  }
+});
+
+test("lässt fremde Umfragen unberührt", async () => {
+  const dom = new JSDOM(receiptForm, {
+    url: "https://survey3.medallia.eu/?rbi-bk-non&brand=2",
     runScripts: "outside-only",
   });
   const w = dom.window;
   try {
-    const field = w.document.querySelector('[name="dd_q_rbi_visit_time_enum"]');
-    const option = w.document.querySelector('[role="menuitem"]');
-    const rect = () => ({ width: 100, height: 30 });
-    option.getBoundingClientRect = rect;
-    let clicks = 0;
-    option.addEventListener("click", () => {
-      if (++clicks === 2) field.value = "13";
-    });
     await w.eval(script);
-    assert.equal(clicks, 2);
-    assert.equal(field.value, "13");
-    assert.match(
-      w.document.querySelector("aside").textContent,
-      /Besuchsdaten eingetragen/,
-    );
+    assert.equal(w.document.querySelector("input").value, "");
+    assert.equal(w.document.querySelector("aside"), null);
   } finally {
     w.close();
-  }
-});
-for (const [label, params, extra, expected] of [
-  [
-    "mit vollständigem Bon und aktivierter Option",
-    "&method=6&advance=1",
-    "",
-    1,
-  ],
-  ["ohne Opt-in", "&method=6", "", 0],
-  ["ohne Bestellweg", "&advance=1", "", 0],
-  [
-    "mit unbeantwortetem Pflichtfeld",
-    "&method=6&advance=1",
-    '<input name="feedback" required>',
-    0,
-  ],
-]) {
-  test(`Bonseite: Weiter ${label}`, async () => {
-    const dom = new JSDOM(
-      form.replace(
-        "</form>",
-        `${extra}<button id="buttonNext" name="forward_main-pager" type="submit">Weiter</button></form>`,
-      ),
-      {
-        url:
-          SURVEY +
-          "#bonblick=1&restaurant=04217&date=2025-12-08&time=12:48" +
-          params,
-        runScripts: "outside-only",
-      },
-    );
-    try {
-      const w = dom.window;
-      let clicks = 0;
-      w.document.querySelector("form").addEventListener("submit", (event) => {
-        event.preventDefault();
-        ++clicks;
-        assert.equal(
-          w.document.querySelector('[name="dd_q_rbi_visit_time_enum"]').value,
-          "13",
-        );
-        assert.equal(w.location.hash, "");
-      });
-      await w.eval(script);
-      await w.eval(script);
-      assert.equal(clicks, expected);
-      assert.equal(
-        w.document.querySelector('[name="feedback"]')?.value ?? "",
-        "",
-      );
-    } finally {
-      dom.window.close();
-    }
-  });
-}
-
-test("lässt die Umfrage ohne Bonblick-Übergabe unberührt", async () => {
-  const dom = new JSDOM(form, { url: SURVEY, runScripts: "outside-only" });
-  try {
-    await dom.window.eval(script);
-    assert.equal(dom.window.document.querySelector("input").value, "");
-    assert.equal(dom.window.document.querySelector("aside"), null);
-  } finally {
-    dom.window.close();
   }
 });

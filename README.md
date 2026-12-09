@@ -1,47 +1,55 @@
-<p align="center"><img src="site/media/social.png" alt="Bonblick · Zeig mal deinen Bon. Bonscanner fürs BK-Feedback" width="860"></p>
+<p align="center"><img src="site/media/social.png" alt="Bonblick · Bon rein, Code raus" width="860"></p>
 
 # Bonblick
 
-Fotografiere deinen Burger-King-Kassenbon. Bonblick erkennt den hellen Beleg, schneidet ihn für die OCR zu und liest die Besuchsdaten. Das Foto und der erkannte Volltext bleiben auf deinem Gerät. Unter „Hilfe“ kannst du den Musterbon ausprobieren.
+Privates Werkzeug: BK-Kassenbon fotografieren, Besuchsdaten und das gespeicherte Antwortprofil werden in die Gästebefragung eingetragen, die Pflichtseiten automatisch weitergeklickt und der Validierungscode zurückgeholt. Foto und Texterkennung bleiben auf dem Gerät.
 
-**[Bonblick öffnen ↗](https://liamlangedev.github.io/bonblick/)** · [Browser-Helfer installieren](https://liamlangedev.github.io/bonblick/bonblick.user.js) · [BK-Feedback](https://www.bk-feedback-de.com/)
+## Ablauf
 
-## Vom Bon zur Umfrage
+1. **Formularhilfe installieren** (einmal): unter „Hilfe“ den Anweisungen folgen, mit Tampermonkey oder Violentmonkey. Danach Bonblick neu laden.
+2. **Profil einstellen** (einmal, danach nur noch bei Änderungen): „Profil bearbeiten“ öffnet Sterne, Weiterempfehlung, Klasse-Produkt, Bestellweg und Kommentar. Alles landet in `localStorage` und wird bei jeder Umfrage mitgeschickt.
+3. **Bon scannen.** Bonblick liest Filiale, Datum und Uhrzeit, öffnet die Umfrage und die Formularhilfe füllt die erste Seite aus und klickt „Weiter“.
+4. **Weitere Seiten.** Die Formularhilfe trägt das Profil ein: Sternebewertungen nach Frage, eine Auswahl bei Einzel- und Mehrfachfragen, Produkt aus dem Profil, Kommentar wenn hinterlegt. Fehlt eine Pflichtantwort, stoppt sie mit einem Hinweis statt zu raten.
+5. **Code.** Nach dem Abschluss liest die Formularhilfe den Validierungscode, kopiert ihn und springt zurück zu Bonblick, wo er groß angezeigt wird.
 
-1. **Browser-Helfer einrichten.** Installiere einen Userscript-Manager in einem unterstützten Browser. Öffne den Link „Browser-Helfer installieren“, bestätige die Installation und lade Bonblick neu. Für Firefox gibt es Violentmonkey auch auf Android. Unter Chrome können die Erweiterungseinstellungen eine eigene Freigabe für Nutzerskripte verlangen.
-2. **Bon aufnehmen.** Fotografiere den flach liegenden Beleg oder wähle ein vorhandenes Bild. Bonblick liest zuerst den Bonkopf und bei Bedarf weitere Bereiche, etwa den Kartenbeleg. Beim ersten Scan lädt der Browser das deutsche Sprachmodell von derselben Pages-Site. Ist der Bon nicht ausreichend lesbar, bittet Bonblick um ein besseres Foto.
-3. **Feedback geben.** Sobald Restaurantnummer, Besuchsdatum und Uhrzeit erkannt wurden, öffnet Bonblick mit installiertem Helfer direkt die deutschsprachige BK-Umfrage. Der Helfer füllt die erkannten Daten aus und wählt das passende Stundenfenster. Wenn du auf der Startseite „Standard: Bestellterminal“ aktivierst, merkt sich der Browser die Auswahl und verwendet sie nur, wenn der Scanner keinen Bestellweg erkennt. Ohne diese Einstellung bleibt ein nicht erkannter Bestellweg leer. Die Besuchsdaten lassen sich bei Bedarf im BK-Formular korrigieren. Mit der standardmäßig aktiven Option „Direkt zu den Feedbackfragen“ und Formularhilfe ab 1.0.3 geht Bonblick bei vollständigen Angaben einmalig über „Weiter“ zur nächsten Seite. Deine Antworten zum Besuch gibst du selbst an.
-4. **Code mitnehmen.** BK zeigt den Abschlusscode nach einer erfolgreichen Teilnahme an. Erkennt der Helfer einen beschrifteten Code, bietet er einen Rücklink zu Bonblick an. Andernfalls kannst du den Code auf der Abschlussseite markieren. In Bonblick lässt er sich mit einem Tipp kopieren.
+„Zufällig“ erzeugt ein Zufallsprofil für alle Pflichtfragen. Das ist zum Testen der Automatik gedacht. Die Bewertungen, die BK für den Gratis-Code auswertet, sollten deine echten Angaben sein.
 
-Die Kamera- und Galerieauswahl richtet sich nach dem Gerät. In Browsern ohne Userscript-Unterstützung kannst du die OCR verwenden und die Werte aus der Ergebnisansicht von Hand übertragen. Der Musterbon dient zum Ausprobieren, die Übergabe an BK ist dafür deaktiviert.
+## Wie es technisch läuft
 
-## Datenfluss
+- **OCR:** Tesseract.js im Web Worker. Vorher wird der helle Beleg per Flutfüllung im verkleinerten Bild gesucht, die Region mit lokaler Helligkeitsnormierung aufbereitet und vergrößert. Gelesen wird zuerst der Bonkopf (Filiale, Datum, Zeit), bei Bedarf Kartenbeleg und Volltext.
+- **Übergabe:** Die geprüften Besuchsdaten und das Profil stehen im URL-Fragment der Umfrage, werden also nicht im HTTP-Request übertragen. Die Formularhilfe entfernt das Fragment und legt eine Sitzung in `localStorage` der Umfrage-Domain ab (90 Minuten), damit sie auf den Folgeseiten weiterfüllen kann.
+- **Weiterklicken:** Die Formularhilfe klickt nur den bekannten Survey-Button (`#buttonNext`/`forward_main-pager`), prüft vorher sichtbare Pflichtfelder und wiederholt nichts, wenn BK auf der Seite bleibt.
+- **Code:** Ein MutationObserver sucht beschriftete Codes (`Validierungscode`, `Gutscheincode`, …) und verlangt mindestens eine Ziffer.
 
-Bonblick ist eine statische Website. Tesseract.js liest das Foto in einem Web Worker. Schriftdateien, Sprachmodell und WebAssembly kommen vom selben Origin. Das Foto wird weder hochgeladen noch in einem Verlauf gespeichert. GitHub Pages erhält beim Abruf die üblichen Webanfragen.
-
-Erst beim Öffnen der Umfrage übergibt Bonblick die erkannten Felder an den installierten Helfer. Wenn du die Einrichtung nach einem Scan öffnest, bleiben nur diese Felder bis zur Wiederaufnahme (maximal zehn Minuten) im aktuellen Tab verfügbar. Sie stehen im URL-Fragment und werden beim HTTP-Aufruf der Startseite nicht mitgesendet. Der Helfer entfernt das Fragment und füllt die sichtbaren Eingabefelder aus. Beim Weiterklicken im Formular erhält der Umfrageanbieter die Werte. Für die Code-Rückgabe merkt sich der Helfer im Tab für maximal eine Stunde, dass die Umfrage über Bonblick geöffnet wurde.
-
-## Lokal starten
-
-Mit Node.js 22 oder neuer und Python 3 im Projektordner ausführen.
+## Lokal starten (empfohlen bei privatem Repo)
 
 ```sh
 npm ci
-npm test
 npm run build
 npm start
 ```
 
-Die App läuft unter `http://127.0.0.1:4173`. Die Installationserkennung des Userscripts ist auf die veröffentlichte Pages-Adresse beschränkt. Für den mobilen Browsertest nach dem Build `npx playwright install chromium --only-shell` und `npx playwright test` ausführen.
+`npm start` dient `dist/` auf allen Netzwerkschnittstellen und gibt die lokale sowie die LAN-Adresse aus. Auf dem Handy im selben WLAN die LAN-Adresse öffnen. Der Userscript erkennt Seiten mit Port 4173 und funktioniert dort genauso. Für die Umfrage selbst bleibt die Installation der Formularhilfe nötig, weil sie auf `survey3.medallia.eu` laufen muss.
 
-## Im Repository
+## Tests
 
-| Pfad | Inhalt |
-| --- | --- |
-| `site/` | Oberfläche, lokaler OCR-Ablauf und Erkennung der Besuchsdaten |
-| `site/bonblick.user.js` | Übergabe an das BK-Formular und Rückgabe eines angezeigten Codes |
-| `site/media/` | Eigenes Logo, Vorschaugrafik und künstlicher Musterbon |
-| `test/`, `e2e/` | Parser- und Formularprüfungen sowie mobiler Browsertest mit echter OCR |
-| `.github/workflows/pages.yml` | Prüft Änderungen und veröffentlicht `main` auf GitHub Pages |
+```sh
+npm test                      # Parser, Papiererkennung, Profil, Formularhilfe (jsdom)
+npx playwright install chromium
+npx playwright test          # mobiler Browsertest mit echter OCR
+npm run build                # baut dist/ inklusive Sprachmodell, WASM, Schriften
+```
 
-Bonblick ist ein unabhängiges Projekt. Burger King und Medallia betreiben die Umfrage und bestimmen die Teilnahmebedingungen sowie die Ausgabe des Abschlusscodes. Die Lizenztexte der mitgelieferten OCR- und Schriftdateien stehen im Build-Verzeichnis `licenses/`.
+## Dateien
+
+| Pfad                            | Inhalt                                                              |
+| ------------------------------- | ------------------------------------------------------------------- |
+| `site/app.js`                   | Oberfläche, Profil, Scan-Ablauf, Code-Anzeige                       |
+| `site/scan.js`, `site/paper.js` | Beleg finden, aufbereiten, OCR-Regionen                             |
+| `site/receipt.js`               | Besuchsdaten aus dem erkannten Text                                 |
+| `site/profile.js`               | Profilmodell, Prüfung, URL-Kodierung, Zufallsprofil                 |
+| `site/bonblick.user.js`         | Formularhilfe: Ausfüllen, Weiterklicken, Code holen                 |
+| `scripts/serve.mjs`             | LAN-Server für `dist/`                                              |
+| `.github/workflows/pages.yml`   | Prüfen, bauen, Pages veröffentlichen (falls für das Repo verfügbar) |
+
+Burger King und Medallia betreiben die Umfrage und legen Teilnahmebedingungen und Codeausgabe fest. Dieses Projekt ist privat und keine offizielle BK-Seite. Lizenztexte der mitgelieferten OCR- und Schriftdateien liegen im Build unter `licenses/`.

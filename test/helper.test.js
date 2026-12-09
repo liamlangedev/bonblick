@@ -97,7 +97,60 @@ test("füllt auch offene Pflichtfelder im Zufallsmodus", async () => {
   }
 });
 
-test("lässt fremde Umfragen unberührt", async () => {
+test("setzt das Bewertungsgitter auch bei unsichtbaren Radios und mehreren Zeilen", async () => {
+  const grid = `<main><form><fieldset><legend>Erforderlich Bitte bewerten Sie</legend>${["Bestellgenauigkeit", "Sauberkeit des Restaurants"]
+    .map((label, index) => `<div class="ratingGridRow"><span>${label}</span>${[1, 2, 3, 4, 5]
+      .map((n) => `<input type="radio" name="q_rbi_grid_${index}" value="${n}">`)
+      .join("")}</div>`)
+    .join("")}</fieldset><button id="buttonNext" name="forward_main-pager" type="submit">Weiter</button></form></main>`;
+  const profile = { ...defaultProfile(), ratings: { ...defaultProfile().ratings, order: 2, restaurant: 5 } };
+  const dom = new JSDOM(grid, {
+    url: `${SURVEY}#bonblick=1&restaurant=04217&date=2025-12-08&time=12:48&method=6&advance=0&return=0&p=${encodeProfile(profile)}`,
+    runScripts: "outside-only",
+  });
+  const w = dom.window;
+  w.Element.prototype.getBoundingClientRect = () => ({ width: 100, height: 20 });
+  w.HTMLInputElement.prototype.getBoundingClientRect = () => ({ width: 0, height: 0 });
+  try {
+    await w.eval(script);
+    const rows = [...w.document.querySelectorAll(".ratingGridRow")];
+    assert.equal(rows[0].querySelector("input:checked")?.value, "2");
+    assert.equal(rows[1].querySelector("input:checked")?.value, "5");
+  } finally {
+    w.close();
+  }
+});
+
+test("faehrt auf der feedless-Folgeseite mit der gespeicherten Sitzung fort", async () => {
+  const dom = new JSDOM(questionForm, {
+    url: "https://survey3.medallia.eu/?feedless-rbi-bk-non-ee150525aea6b9e989b768eed",
+    runScripts: "outside-only",
+  });
+  const w = dom.window;
+  geometry(w);
+  try {
+    w.localStorage.setItem(
+      "bonblick-survey-v1",
+      JSON.stringify({
+        started: Date.now(),
+        receipt: { restaurant: "04217", date: "2025-12-08", time: "12:48", method: "6" },
+        profile: defaultProfile(),
+        auto: false,
+        autoReturn: false,
+        home: "https://liamlangedev.github.io/bonblick/",
+        code: "",
+      }),
+    );
+    await w.eval(script);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    assert.equal(w.document.querySelectorAll('input[name="q_rbi_rating"]:checked').length, 1);
+    assert.match(w.document.querySelector("aside").textContent, /Profil eingetragen/);
+  } finally {
+    w.close();
+  }
+});
+
+test("laesst fremde Umfragen unberuehrt", async () => {
   const dom = new JSDOM(receiptForm, {
     url: "https://survey3.medallia.eu/?rbi-bk-non&brand=2",
     runScripts: "outside-only",

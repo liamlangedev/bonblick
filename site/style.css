@@ -241,8 +241,23 @@ button:disabled {
   font-size: 0.85rem;
   color: var(--muted);
 }
+.terminal-pref {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  min-height: 36px;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.terminal-pref input {
+  accent-color: var(--green);
+  width: 17px;
+  height: 17px;
+  margin: 0;
+}
 .privacy {
-  margin-top: 19px;
+  margin-top: 3px;
 }
 .privacy span {
   color: var(--green);

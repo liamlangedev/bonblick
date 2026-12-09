@@ -59,3 +59,46 @@ test("öffnet nach der Fotoauswahl mit aktivem Helfer direkt die vorausgefüllte
     method: "1",
   });
 });
+
+for (const method of ["", "6"]) {
+  test(`merkt sich die Terminal-Voreinstellung und behält einen erkannten Bestellweg (${method || "kein Aufdruck"})`, async ({
+    page,
+  }) => {
+    await page.route("https://survey3.medallia.eu/**", (route) =>
+      route.fulfill({ contentType: "text/html", body: "<p>Testumfrage</p>" }),
+    );
+    await page.goto("/");
+    const terminal = page.getByRole("checkbox", {
+      name: "Standard: Bestellterminal",
+    });
+    await expect(terminal).not.toBeChecked();
+    await terminal.check();
+    await page.reload();
+    await expect(terminal).toBeChecked();
+    await page.evaluate((method) => {
+      sessionStorage.setItem(
+        "bonblick-setup-visit",
+        JSON.stringify({
+          values: {
+            restaurant: "04217",
+            date: "2025-12-08",
+            time: "12:48",
+            method,
+          },
+          until: Date.now() + 600000,
+        }),
+      );
+    }, method);
+    await page.addInitScript(() =>
+      document.addEventListener("DOMContentLoaded", () => {
+        document.documentElement.dataset.bonblickHelfer = "1";
+        document.dispatchEvent(new Event("bonblick-ready"));
+      }),
+    );
+    await page.reload({ waitUntil: "commit" });
+    await page.waitForURL("https://survey3.medallia.eu/**");
+    expect(
+      new URLSearchParams(new URL(page.url()).hash.slice(1)).get("method"),
+    ).toBe(method || "1");
+  });
+}

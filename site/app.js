@@ -4,6 +4,21 @@ import { readVisit, visitComplete } from "./scan.js";
 const $ = (id) => document.getElementById(id);
 const base = new URL("./vendor/", import.meta.url);
 const visitKey = "bonblick-setup-visit";
+const terminalKey = "bonblick-terminal-default";
+const terminalDefault = $("terminal-default");
+try {
+  terminalDefault.checked = localStorage.getItem(terminalKey) === "1";
+} catch {
+  /* The preference can still be used during this visit. */
+}
+terminalDefault.addEventListener("change", () => {
+  try {
+    if (terminalDefault.checked) localStorage.setItem(terminalKey, "1");
+    else localStorage.removeItem(terminalKey);
+  } catch {
+    /* Storage is optional. */
+  }
+});
 let previewUrl,
   pendingVisit,
   busy = false;
@@ -11,7 +26,10 @@ let previewUrl,
 function openWithHelper() {
   if (!pendingVisit || document.documentElement.dataset.bonblickHelfer !== "1")
     return false;
-  const target = surveyLink(pendingVisit);
+  const target = surveyLink({
+    ...pendingVisit,
+    method: pendingVisit.method || (terminalDefault.checked ? "1" : ""),
+  });
   pendingVisit = null;
   clearSetupVisit();
   location.assign(target);
@@ -83,8 +101,9 @@ async function scan(file, isDemo = false) {
     img.hidden = false;
     $("paper").hidden = true;
     $("view-label").textContent = isDemo ? "Musterbon" : "Dein Bon";
-    const { default: Tesseract } =
-      await import("./vendor/tesseract.esm.min.js");
+    const { default: Tesseract } = await import(
+      "./vendor/tesseract.esm.min.js"
+    );
     worker = await Tesseract.createWorker("deu", 1, {
       workerPath: new URL("worker.min.js", base).href,
       corePath: new URL("tesseract-core-lstm.wasm.js", base).href,

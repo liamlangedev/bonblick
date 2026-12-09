@@ -20,7 +20,7 @@
     />
     <title>Bonblick · Dein Bonscanner</title>
     <link rel="icon" href="media/logo.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="style.css?v=3" />
   </head>
   <body>
     <header>
@@ -56,6 +56,10 @@
               >Bild auswählen</label
             ><input class="file" id="gallery" type="file" accept="image/*" />
           </div>
+          <label class="terminal-pref"
+            ><input type="checkbox" id="terminal-default" /> Standard:
+            Bestellterminal</label
+          >
           <p class="privacy">
             <span aria-hidden="true">◉</span> Dein Foto bleibt auf deinem Gerät.
           </p>
@@ -159,6 +163,6 @@
         Mit Musterbon testen
       </button>
     </dialog>
-    <script type="module" src="app.js"></script>
+    <script type="module" src="app.js?v=3"></script>
   </body>
 </html>

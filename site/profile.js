@@ -41,9 +41,8 @@ export function defaultProfile() {
 
 const clamp = (value, low, high, fallback) => {
   const number = Number(value);
-  return Number.isInteger(number) && number >= low && number <= high
-    ? number
-    : fallback;
+  if (!Number.isFinite(number) || String(value).trim() === "") return fallback;
+  return Math.min(high, Math.max(low, Math.round(number)));
 };
 const cleanText = (value, max) =>
   String(value ?? "")

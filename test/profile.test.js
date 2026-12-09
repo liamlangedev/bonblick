@@ -34,11 +34,11 @@ test("bereinigt gespeicherte Profile gegen kaputte Werte", () => {
   assert.equal(profile.auto, false);
   assert.deepEqual(profile.ratings, {
     standard: 4,
-    order: 4,
-    restaurant: 4,
+    order: 5,
+    restaurant: 1,
     price: 3,
     speed: 5,
-    staff: 4,
+    staff: 1,
   });
   assert.equal(profile.recommend, 10);
   assert.deepEqual(profile.products, ["Whopper"]);

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bonblick · BK-Formularhilfe
 // @namespace    https://liamlangedev.github.io/bonblick/
-// @version      1.1.1
+// @version      1.1.2
 // @updateURL    https://liamlangedev.github.io/bonblick/bonblick.user.js
 // @downloadURL  https://liamlangedev.github.io/bonblick/bonblick.user.js
 // @description  Trägt Besuchsdaten und dein gespeichertes Antwortprofil in die BK-Umfrage ein und holt den Validierungscode.
@@ -42,13 +42,21 @@
   const hash = new URLSearchParams(location.hash.slice(1));
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const text = (el) => el?.innerText || el?.textContent || "";
-  const clean = (value) => String(value ?? "").replace(/\s+/g, " ").trim();
-  const prune = (text) => clean(text).replace(/^Erforderlich\s*/i, "").slice(0, 90);
+  const clean = (value) =>
+    String(value ?? "")
+      .replace(/\s+/g, " ")
+      .trim();
+  const prune = (text) =>
+    clean(text)
+      .replace(/^Erforderlich\s*/i, "")
+      .slice(0, 90);
 
   function loadSession() {
     try {
       const session = JSON.parse(localStorage.getItem(SESSION_KEY));
-      return session && Date.now() - session.started <= MAX_AGE ? session : null;
+      return session && Date.now() - session.started <= MAX_AGE
+        ? session
+        : null;
     } catch {
       return null;
     }
@@ -116,7 +124,11 @@
       code: "",
     };
     saveSession(session);
-    history.replaceState(history.state, "", location.pathname + location.search);
+    history.replaceState(
+      history.state,
+      "",
+      location.pathname + location.search,
+    );
     return session;
   }
 
@@ -156,7 +168,11 @@
 
   const shown = (el) => {
     const rect = el.getBoundingClientRect();
-    return rect.width > 0 && rect.height > 0 && getComputedStyle(el).visibility !== "hidden";
+    return (
+      rect.width > 0 &&
+      rect.height > 0 &&
+      getComputedStyle(el).visibility !== "hidden"
+    );
   };
   // Die Zellen des Bewertungsgitters liegen hinter gestylten Labels; die Radios
   // selbst können unsichtbar sein, der umgebende Fragenblock aber nicht.
@@ -170,14 +186,39 @@
     if (el.closest("[hidden]")) return false;
     return Boolean(dims(el) || dims(el.closest("fieldset")));
   };
-  const groupOf = (el) => el.closest("fieldset") || el.closest('[role="group"]') || el.parentElement;
+  const groupOf = (el) =>
+    el.closest("fieldset") || el.closest('[role="group"]') || el.parentElement;
   const captionOf = (el) => prune(text(groupOf(el)));
-  const labelOf = (el) => clean(el.getAttribute("aria-label") || text(el.parentElement) || el.value);
+  const labelOf = (el) =>
+    clean(el.getAttribute("aria-label") || text(el.parentElement) || el.value);
+
+  // Die Bewertungszellen sind gestylte Labels/Kacheln; ein reines input.click()
+  // wird von React-Surveys teils ignoriert, deshalb zusätzlich die Zelle tippen.
+  function choose(input) {
+    if (input.checked) return true;
+    input.click();
+    if (input.checked) return true;
+    const cell =
+      input.closest("label") ||
+      input.closest(
+        '[role="radio"], [role="checkbox"], button, li, td, [class*="rowOption"], [class*="Option"]',
+      );
+    cell?.click();
+    if (!input.checked)
+      input.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    return input.checked;
+  }
 
   function setValue(input, value) {
     input.focus();
-    const proto = input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-    Object.getOwnPropertyDescriptor(proto, "value").set.call(input, String(value));
+    const proto =
+      input instanceof HTMLTextAreaElement
+        ? HTMLTextAreaElement.prototype
+        : HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(proto, "value").set.call(
+      input,
+      String(value),
+    );
     input.dispatchEvent(new Event("input", { bubbles: true }));
     input.dispatchEvent(new Event("change", { bubbles: true }));
     input.blur();
@@ -187,7 +228,10 @@
     if (/bestellgenauigkeit|genauigkeit/i.test(caption)) return "order";
     if (/sauberkeit|restaurant|hygiene/i.test(caption)) return "restaurant";
     if (/preis|leistung/i.test(caption)) return "price";
-    if (/servicegeschwindigkeit|geschwindigkeit|wartezeit|schnell/i.test(caption)) return "speed";
+    if (
+      /servicegeschwindigkeit|geschwindigkeit|wartezeit|schnell/i.test(caption)
+    )
+      return "speed";
     if (/freundlichkeit|personal|mitarbeiter/i.test(caption)) return "staff";
     return "standard";
   };
@@ -195,7 +239,8 @@
   // Eine Zeile kann fünf Radios tragen (Sterne bzw. Gitterspalten 1–5).
   function splitRows(radios) {
     if (!radios.length) return [];
-    if (radios.length <= 8 && radios.every((el) => /^[1-5]$/.test(el.value))) return [radios];
+    if (radios.length <= 8 && radios.every((el) => /^[1-5]$/.test(el.value)))
+      return [radios];
     const rows = [];
     let row = [];
     for (const el of radios) {
@@ -212,19 +257,24 @@
   function fillQuestions(profile) {
     if (!profile || profile.auto === false) return;
     const random = profile.mode === "random";
-    const controls = [...document.querySelectorAll("input, textarea, select")].filter(
-      (el) => el.name && /rbi/i.test(el.name) && usable(el),
-    );
+    const controls = [
+      ...document.querySelectorAll("input, textarea, select"),
+    ].filter((el) => el.name && /rbi/i.test(el.name) && usable(el));
     const radioRows = [];
     const boxGroups = new Map();
     for (const el of controls) {
       if (el.type === "range") {
-        if (!el.value || el.value === el.min) setValue(el, profile.recommend ?? 8);
+        if (!el.value || el.value === el.min)
+          setValue(el, profile.recommend ?? 8);
         continue;
       }
       if (el.type === "radio") {
-        const row = el.closest("tr") || el.closest('[class*="rowOption"], [class*="ratingGridRow"]');
-        const list = radioRows.find((entry) => (row ? entry.row === row : entry.name === el.name));
+        const row =
+          el.closest("tr") ||
+          el.closest('[class*="rowOption"], [class*="ratingGridRow"]');
+        const list = radioRows.find((entry) =>
+          row ? entry.row === row : entry.name === el.name,
+        );
         if (list) list.el.push(el);
         else radioRows.push({ row, name: el.name, el: [el] });
         continue;
@@ -236,8 +286,11 @@
       }
       if (el.value) continue;
       const caption = captionOf(el);
-      const commentish = /gefallen|verbessern|kommentar|anmerkung|sonstiges/i.test(caption);
-      const value = commentish ? profile.comment : profile.choices?.[caption] || "";
+      const commentish =
+        /gefallen|verbessern|kommentar|anmerkung|sonstiges/i.test(caption);
+      const value = commentish
+        ? profile.comment
+        : profile.choices?.[caption] || "";
       if (el instanceof HTMLSelectElement) {
         if (!value && !random) continue;
         const option =
@@ -265,24 +318,31 @@
       if (entry.el.some((el) => el.checked)) continue;
       for (const row of splitRows(entry.el)) {
         if (row.some((el) => el.checked)) continue;
-        const caption = prune(text(row[0].closest("tr") || entry.row || groupOf(row[0])));
-        const stars = row.length === 5 && row.every((el) => /^[1-5]$/.test(el.value));
+        const caption = prune(
+          text(row[0].closest("tr") || entry.row || groupOf(row[0])),
+        );
+        const stars =
+          row.length === 5 && row.every((el) => /^[1-5]$/.test(el.value));
         if (stars) {
-          const want = random ? 3 + Math.floor(Math.random() * 3) : Number(profile.ratings?.[ratingKey(caption)] || 4);
-          (row.find((el) => el.value === String(want)) || row[3]).click();
+          const want = random
+            ? 3 + Math.floor(Math.random() * 3)
+            : Number(profile.ratings?.[ratingKey(caption)] || 4);
+          choose(row.find((el) => el.value === String(want)) || row[3]);
           continue;
         }
         const saved = profile.choices?.[caption];
         const match = saved && row.find((el) => labelOf(el).includes(saved));
-        (match || (random ? randomItem(row) : row[0])).click();
+        choose(match || (random ? randomItem(row) : row[0]));
       }
     }
 
     for (const els of boxGroups.values()) {
       if (els.some((el) => el.checked)) continue;
       const wanted = profile.products || [];
-      const match = els.find((el) => wanted.some((product) => labelOf(el).includes(product)));
-      (match || (random ? randomItem(els) : els[0])).click();
+      const match = els.find((el) =>
+        wanted.some((product) => labelOf(el).includes(product)),
+      );
+      choose(match || (random ? randomItem(els) : els[0]));
     }
   }
 
@@ -292,9 +352,16 @@
     for (const fieldset of form.querySelectorAll("fieldset")) {
       if (!/Erforderlich/i.test(text(fieldset))) continue;
       if (fieldset.querySelector(':checked, [aria-checked="true"]')) continue;
-      if ([...fieldset.querySelectorAll("input:not([type=radio]):not([type=checkbox]), textarea")].some((el) => el.value))
+      if (
+        [
+          ...fieldset.querySelectorAll(
+            "input:not([type=radio]):not([type=checkbox]), textarea",
+          ),
+        ].some((el) => el.value)
+      )
         continue;
-      if ([...fieldset.querySelectorAll("select")].some((el) => el.value)) continue;
+      if ([...fieldset.querySelectorAll("select")].some((el) => el.value))
+        continue;
       return prune(text(fieldset)) || "Pflichtfeld";
     }
     return "";
@@ -304,21 +371,28 @@
     const button = form.querySelector(
       'button#buttonNext[type="submit"][name="forward_main-pager"], button#buttonNext, button[name="forward_main-pager"]',
     );
-    return button && !button.disabled && button.getAttribute("aria-disabled") !== "true" ? button : null;
+    return button &&
+      !button.disabled &&
+      button.getAttribute("aria-disabled") !== "true"
+      ? button
+      : null;
   }
 
   async function advance() {
     if (!session.auto) return;
     const form = await until(
-      () => document.querySelector("main form") || document.querySelector("form"),
+      () =>
+        document.querySelector("main form") || document.querySelector("form"),
       15000,
     );
     if (!form) return;
     for (let attempt = 0; attempt < 3; attempt++) {
       fillQuestions(session.profile);
+      await sleep(150);
+      fillQuestions(session.profile);
       const blocker = firstMissing(form);
       if (blocker) {
-        banner(`Hier fehlt: ${blocker}`);
+        banner(`Hier fehlt noch: ${blocker}. Antippen, den Rest übernimmt Bonblick.`);
         return;
       }
       const next = nextButton(form);
@@ -328,8 +402,17 @@
       }
       const before = location.href;
       next.click();
-      for (let wait = 0; wait < 25 && location.href === before; wait++) await sleep(100);
-      if (location.href !== before || !form.isConnected) return;
+      for (let wait = 0; wait < 25 && location.href === before; wait++)
+        await sleep(100);
+      if (location.href !== before) return;
+      // Ein Seitenwechsel ohne neue URL: Die Fragen sind ausgetauscht.
+      if (!form.isConnected) return;
+      // Wurde nur die Aufmerksamkeitsprüfung gezeigt, ist die Seite unverändert fertig.
+      if (
+        !next.isConnected ||
+        /Aufmerksamkeit/i.test(document.body?.textContent || "")
+      )
+        return;
     }
     banner("BK bleibt auf dieser Seite. Bitte selbst auf „Weiter“ tippen.");
   }
@@ -342,14 +425,22 @@
     const check = () => {
       scheduled = false;
       const text = document.body.innerText || document.body.textContent || "";
-      const matches = [...text.matchAll(label)].map((match) => match[1]).filter((code) => /\d/.test(code));
+      const matches = [...text.matchAll(label)]
+        .map((match) => match[1])
+        .filter((code) => /\d/.test(code));
       if (new Set(matches).size !== 1) return;
       observer.disconnect();
       session.code = matches[0];
       saveSession(session);
       banner(`Validierungscode ${session.code} gefunden.`, session.code);
       if (session.autoReturn) {
-        setTimeout(() => location.assign(homeUrl() + "#" + new URLSearchParams({ code: session.code })), 2500);
+        setTimeout(
+          () =>
+            location.assign(
+              homeUrl() + "#" + new URLSearchParams({ code: session.code }),
+            ),
+          2500,
+        );
       }
     };
     const observer = new MutationObserver(() => {
@@ -357,22 +448,35 @@
       scheduled = true;
       setTimeout(check, 150);
     });
-    observer.observe(document.body, { subtree: true, childList: true, characterData: true });
+    observer.observe(document.body, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+    });
     check();
   }
 
   async function fillReceipt() {
     const { restaurant, date, time, method } = session.receipt;
-    const restaurantInput = document.querySelector('input[name="spl_q_rbi_restaurant_num_txt"]');
+    const restaurantInput = document.querySelector(
+      'input[name="spl_q_rbi_restaurant_num_txt"]',
+    );
     if (!restaurantInput || restaurantInput.value) return false;
     setValue(restaurantInput, restaurant);
-    const dateInput = document.querySelector('input[name="cal_q_rbi_visit_date"]');
+    const dateInput = document.querySelector(
+      'input[name="cal_q_rbi_visit_date"]',
+    );
     const [year, month, day] = date.split("-");
     const format = dateInput?.placeholder?.toUpperCase() || "TT-MM-JJJJ";
-    const localDate = format.replace(/YYYY|JJJJ/g, year).replace(/MM/g, month).replace(/DD|TT/g, day);
+    const localDate = format
+      .replace(/YYYY|JJJJ/g, year)
+      .replace(/MM/g, month)
+      .replace(/DD|TT/g, day);
     setValue(dateInput, dateInput?.type === "date" ? date : localDate);
     const timeValue = String(Number(time.slice(0, 2)) + 1);
-    const timeField = document.querySelector('[name="dd_q_rbi_visit_time_enum"]');
+    const timeField = document.querySelector(
+      '[name="dd_q_rbi_visit_time_enum"]',
+    );
     if (timeField instanceof HTMLSelectElement) {
       timeField.value = timeValue;
       timeField.dispatchEvent(new Event("change", { bubbles: true }));
@@ -380,14 +484,21 @@
       const group = timeField.closest("fieldset") || timeField.parentElement;
       const hour = time.slice(0, 2);
       const selected = () => timeField.value === timeValue;
-      await until(() => group.querySelector('[aria-haspopup]'), 5000);
+      await until(() => group.querySelector("[aria-haspopup]"), 5000);
       for (let attempt = 0; attempt < 4 && !selected(); attempt++) {
-        const trigger = [...group.querySelectorAll("[aria-haspopup]")].find(shown);
+        const trigger = [...group.querySelectorAll("[aria-haspopup]")].find(
+          shown,
+        );
         if (trigger?.getAttribute("aria-expanded") === "false") trigger.click();
         const option = await until(
           () =>
-            [...document.querySelectorAll('[role="menuitem"], [role="option"]')].find(
-              (el) => shown(el) && el.textContent.trim().startsWith(`${hour}:00`),
+            [
+              ...document.querySelectorAll(
+                '[role="menuitem"], [role="option"]',
+              ),
+            ].find(
+              (el) =>
+                shown(el) && el.textContent.trim().startsWith(`${hour}:00`),
             ),
           1200,
         );
@@ -396,16 +507,29 @@
       }
     }
     if (method) {
-      const radio = document.querySelector(`input[type="radio"][name="onf_q_rbi_order_method_enum"][value="${method}"]`);
-      if (radio && !radio.checked) radio.click();
+      const radio = document.querySelector(
+        `input[type="radio"][name="onf_q_rbi_order_method_enum"][value="${method}"]`,
+      );
+      if (radio) choose(radio);
     }
     return true;
   }
 
   watchCode();
-  await until(() => document.querySelector("main form") || document.querySelector("form"), 15000);
-  if (document.querySelector('input[name="spl_q_rbi_restaurant_num_txt"]')) await fillReceipt();
+  await until(
+    () => document.querySelector("main form") || document.querySelector("form"),
+    15000,
+  );
+  if (document.querySelector('input[name="spl_q_rbi_restaurant_num_txt"]'))
+    await fillReceipt();
   fillQuestions(session.profile);
+  if (/Aufmerksamkeit/i.test(document.body?.textContent || "")) {
+    banner(
+      "BK verlangt eine Bestätigung. Bitte kurz das Kästchen auf der Seite antippen.",
+    );
+    return;
+  }
   if (session.auto) await advance();
-  else if (session.profile) banner("Profil eingetragen. Bitte selbst auf „Weiter“ tippen.");
+  else if (session.profile)
+    banner("Profil eingetragen. Bitte selbst auf „Weiter“ tippen.");
 })();

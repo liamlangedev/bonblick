@@ -1,9 +1,7 @@
 // ==UserScript==
 // @name         Bonblick · BK-Formularhilfe
-// @namespace    https://liamlangedev.github.io/bonblick/
+// @namespace    bonblick.local
 // @version      1.1.0
-// @updateURL    https://liamlangedev.github.io/bonblick/bonblick.user.js
-// @downloadURL  https://liamlangedev.github.io/bonblick/bonblick.user.js
 // @description  Trägt Besuchsdaten und dein gespeichertes Antwortprofil in die BK-Umfrage ein und holt den Validierungscode.
 // @match        *://*/*
 // @grant        none
@@ -13,7 +11,7 @@
 
 (async function () {
   "use strict";
-  const HOME = "https://liamlangedev.github.io/bonblick/";
+  const HOME = "http://localhost:4173/";
   const SURVEY_ORIGIN = "https://survey3.medallia.eu";
   const SESSION_KEY = "bonblick-survey-v1";
   const MAX_AGE = 90 * 60 * 1000;
@@ -86,7 +84,9 @@
       const binary = atob(padded + "===".slice((padded.length + 3) % 4));
       // decodeURIComponent decodes UTF-8 without needing TextDecoder.
       const json = decodeURIComponent(
-        [...binary].map((char) => "%" + char.charCodeAt(0).toString(16).padStart(2, "0")).join(""),
+        [...binary]
+          .map((char) => "%" + char.charCodeAt(0).toString(16).padStart(2, "0"))
+          .join(""),
       );
       const profile = JSON.parse(json);
       return profile && typeof profile === "object" ? profile : null;

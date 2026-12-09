@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bonblick · BK-Formularhilfe
 // @namespace    https://liamlangedev.github.io/bonblick/
-// @version      1.1.2
+// @version      1.1.3
 // @updateURL    https://liamlangedev.github.io/bonblick/bonblick.user.js
 // @downloadURL  https://liamlangedev.github.io/bonblick/bonblick.user.js
 // @description  Trägt Besuchsdaten und dein gespeichertes Antwortprofil in die BK-Umfrage ein und holt den Validierungscode.
@@ -42,6 +42,12 @@
   const hash = new URLSearchParams(location.hash.slice(1));
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const text = (el) => el?.innerText || el?.textContent || "";
+  // Nur sichtbarer Text zählt: Die Übersetzungen der Umfrage stehen als JSON im
+  // Seitenquelltext und enthalten den Warntext immer.
+  const attentionShown = () =>
+    /Ein oder mehrere Elemente auf dieser Seite erfordern/i.test(
+      document.body?.innerText || "",
+    );
   const clean = (value) =>
     String(value ?? "")
       .replace(/\s+/g, " ")
@@ -392,7 +398,9 @@
       fillQuestions(session.profile);
       const blocker = firstMissing(form);
       if (blocker) {
-        banner(`Hier fehlt noch: ${blocker}. Antippen, den Rest übernimmt Bonblick.`);
+        banner(
+          `Hier fehlt noch: ${blocker}. Antippen, den Rest übernimmt Bonblick.`,
+        );
         return;
       }
       const next = nextButton(form);
@@ -523,7 +531,7 @@
   if (document.querySelector('input[name="spl_q_rbi_restaurant_num_txt"]'))
     await fillReceipt();
   fillQuestions(session.profile);
-  if (/Aufmerksamkeit/i.test(document.body?.textContent || "")) {
+  if (attentionShown()) {
     banner(
       "BK verlangt eine Bestätigung. Bitte kurz das Kästchen auf der Seite antippen.",
     );

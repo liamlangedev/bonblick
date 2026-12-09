@@ -240,6 +240,70 @@ test("entfernt 'My product is not shown here', wenn ein Produkt gewaehlt wird", 
   }
 });
 
+test("behandelt Einzel-Checkboxen mit eigenem Namen als eine Frage", async () => {
+  const list = [
+    "King's Steakhouse",
+    "Bacon King",
+    "Big King",
+    "Whopper",
+    "Crispy Chicken",
+    "Mein Produkt wird hier nicht angezeigt",
+  ];
+  const page = `<main><form><fieldset><legend>Erforderlich Welches unserer klassischen Produkte haben Sie bestellt?</legend>${list
+    .map(
+      (label, index) =>
+        `<label><input type="checkbox" name="onf_q_rbi_product_enum_${index + 1}" value="${index + 1}">${label}</label>`,
+    )
+    .join(
+      "",
+    )}</fieldset><button id="buttonNext" name="forward_main-pager" type="submit">Weiter</button></form></main>`;
+  const dom = new JSDOM(page, {
+    url: `${SURVEY}#bonblick=1&restaurant=04217&date=2025-12-08&time=12:48&method=6&advance=0&return=0&p=${encodeProfile({ ...defaultProfile(), products: ["Whopper"] })}`,
+    runScripts: "outside-only",
+  });
+  const w = dom.window;
+  geometry(w);
+  try {
+    await w.eval(script);
+    const checked = [...w.document.querySelectorAll("input:checked")].map(
+      (el) => el.parentElement.textContent.trim(),
+    );
+    assert.deepEqual(checked, ["Whopper"]);
+  } finally {
+    w.close();
+  }
+});
+
+test("waehlt ohne passendes Profilprodukt genau ein echtes Produkt", async () => {
+  const list = [
+    "King's Steakhouse",
+    "Bacon King",
+    "Mein Produkt wird hier nicht angezeigt",
+  ];
+  const page = `<main><form><fieldset><legend>Erforderlich Welches Produkt?</legend>${list
+    .map(
+      (label, index) =>
+        `<label><input type="checkbox" name="onf_q_rbi_product_enum_${index + 1}" value="${index + 1}">${label}</label>`,
+    )
+    .join("")}</fieldset></form></main>`;
+  const dom = new JSDOM(page, {
+    url: `${SURVEY}#bonblick=1&restaurant=04217&date=2025-12-08&time=12:48&method=6&advance=0&return=0&p=${encodeProfile({ ...defaultProfile(), products: ["Plant-based Whopper"] })}`,
+    runScripts: "outside-only",
+  });
+  const w = dom.window;
+  geometry(w);
+  try {
+    await w.eval(script);
+    const checked = [...w.document.querySelectorAll("input:checked")].map(
+      (el) => el.parentElement.textContent.trim(),
+    );
+    assert.equal(checked.length, 1);
+    assert.equal(checked[0], "King's Steakhouse");
+  } finally {
+    w.close();
+  }
+});
+
 test("laesst fremde Umfragen unberuehrt", async () => {
   const dom = new JSDOM(receiptForm, {
     url: "https://survey3.medallia.eu/?rbi-bk-non&brand=2",

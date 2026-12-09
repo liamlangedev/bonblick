@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bonblick · BK-Formularhilfe
 // @namespace    https://liamlangedev.github.io/bonblick/
-// @version      1.1.4
+// @version      1.1.5
 // @updateURL    https://liamlangedev.github.io/bonblick/bonblick.user.js
 // @downloadURL  https://liamlangedev.github.io/bonblick/bonblick.user.js
 // @description  Trägt Besuchsdaten und dein gespeichertes Antwortprofil in die BK-Umfrage ein und holt den Validierungscode.
@@ -231,7 +231,7 @@
   }
   const randomItem = (list) => list[Math.floor(Math.random() * list.length)];
   const EXCLUSIVE =
-    /not shown here|nicht (?:hier )?(?:aufgeführt|gelistet|enthalten)|keines|keine der|sonstiges|andere|other|none/i;
+    /not shown here|wird hier nicht angezeigt|nicht (?:hier )?(?:aufgeführt|gelistet|enthalten|angezeigt)|keines|keine der|sonstiges|andere|other|none/i;
   const ratingKey = (caption) => {
     if (/bestellgenauigkeit|genauigkeit/i.test(caption)) return "order";
     if (/sauberkeit|restaurant|hygiene/i.test(caption)) return "restaurant";
@@ -288,8 +288,14 @@
         continue;
       }
       if (el.type === "checkbox") {
-        if (!boxGroups.has(el.name)) boxGroups.set(el.name, []);
-        boxGroups.get(el.name).push(el);
+        // Jede Zeile hat hier einen eigenen Feldnamen; gruppiert wird nach Frage.
+        const block =
+          el.closest("fieldset") ||
+          el.closest('[role="group"]') ||
+          el.parentElement?.parentElement ||
+          el.parentElement;
+        if (!boxGroups.has(block)) boxGroups.set(block, []);
+        boxGroups.get(block).push(el);
         continue;
       }
       if (el.value) continue;
@@ -345,17 +351,26 @@
     }
 
     for (const els of boxGroups.values()) {
-      // "My product is not shown here" schließt jede Produktwahl aus und umgekehrt.
+      // "Mein Produkt wird hier nicht angezeigt" schließt jede Produktwahl aus
+      // und umgekehrt; gesetzt wird immer nur eine der beiden Arten.
       const exclusive = (el) => EXCLUSIVE.test(labelOf(el));
       const products = els.filter((el) => !exclusive(el));
+      const picked = products.filter((el) => el.checked);
       const wanted = profile.products || [];
-      const match = products.find((el) =>
+      const matches = products.filter((el) =>
         wanted.some((product) => labelOf(el).includes(product)),
       );
-      if (match) {
+      if (matches.length) {
         for (const el of els.filter((el) => exclusive(el) && el.checked))
           el.click();
-        if (!match.checked) choose(match);
+        for (const el of picked) if (!matches.includes(el)) el.click();
+        for (const el of matches.slice(0, Math.max(1, wanted.length)))
+          if (!el.checked) choose(el);
+        continue;
+      }
+      if (picked.length) {
+        for (const el of els.filter((el) => exclusive(el) && el.checked))
+          el.click();
         continue;
       }
       if (els.some((el) => el.checked)) continue;

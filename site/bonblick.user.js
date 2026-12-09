@@ -213,7 +213,7 @@
     const radio = document.querySelector(
       `input[type="radio"][name="onf_q_rbi_order_method_enum"][value="${method}"]`,
     );
-    radio?.click();
+    if (radio && !radio.checked) radio.click();
     if (!radio?.checked) missing.push("Bestellweg");
   } else missing.push("Bestellweg");
   showStatus(

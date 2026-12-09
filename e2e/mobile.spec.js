@@ -73,8 +73,14 @@ for (const method of ["", "6"]) {
     });
     await expect(terminal).not.toBeChecked();
     await terminal.check();
+    const advance = page.getByRole("checkbox", {
+      name: "Direkt zu den Feedbackfragen",
+    });
+    await expect(advance).not.toBeChecked();
+    await advance.check();
     await page.reload();
     await expect(terminal).toBeChecked();
+    await expect(advance).toBeChecked();
     await page.evaluate((method) => {
       sessionStorage.setItem(
         "bonblick-setup-visit",
@@ -97,8 +103,8 @@ for (const method of ["", "6"]) {
     );
     await page.reload({ waitUntil: "commit" });
     await page.waitForURL("https://survey3.medallia.eu/**");
-    expect(
-      new URLSearchParams(new URL(page.url()).hash.slice(1)).get("method"),
-    ).toBe(method || "1");
+    const handoff = new URLSearchParams(new URL(page.url()).hash.slice(1));
+    expect(handoff.get("method")).toBe(method || "1");
+    expect(handoff.get("advance")).toBe("1");
   });
 }

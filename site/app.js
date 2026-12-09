@@ -4,21 +4,26 @@ import { readVisit, visitComplete } from "./scan.js";
 const $ = (id) => document.getElementById(id);
 const base = new URL("./vendor/", import.meta.url);
 const visitKey = "bonblick-setup-visit";
-const terminalKey = "bonblick-terminal-default";
-const terminalDefault = $("terminal-default");
-try {
-  terminalDefault.checked = localStorage.getItem(terminalKey) === "1";
-} catch {
-  /* The preference can still be used during this visit. */
-}
-terminalDefault.addEventListener("change", () => {
+function savedCheckbox(id) {
+  const checkbox = $(id);
+  const key = `bonblick-${id}`;
   try {
-    if (terminalDefault.checked) localStorage.setItem(terminalKey, "1");
-    else localStorage.removeItem(terminalKey);
+    checkbox.checked = localStorage.getItem(key) === "1";
   } catch {
-    /* Storage is optional. */
+    /* The setting still works in this tab. */
   }
-});
+  checkbox.addEventListener("change", () => {
+    try {
+      if (checkbox.checked) localStorage.setItem(key, "1");
+      else localStorage.removeItem(key);
+    } catch {
+      /* Storage is optional. */
+    }
+  });
+  return checkbox;
+}
+const terminalDefault = savedCheckbox("terminal-default");
+const autoAdvance = savedCheckbox("auto-advance");
 let previewUrl,
   pendingVisit,
   busy = false;
@@ -29,6 +34,7 @@ function openWithHelper() {
   const target = surveyLink({
     ...pendingVisit,
     method: pendingVisit.method || (terminalDefault.checked ? "1" : ""),
+    ...(autoAdvance.checked ? { advance: "1" } : {}),
   });
   pendingVisit = null;
   clearSetupVisit();

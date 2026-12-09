@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bonblick · BK-Formularhilfe
 // @namespace    https://liamlangedev.github.io/bonblick/
-// @version      1.0.1
+// @version      1.0.2
 // @updateURL    https://liamlangedev.github.io/bonblick/bonblick.user.js
 // @downloadURL  https://liamlangedev.github.io/bonblick/bonblick.user.js
 // @description  Übernimmt geprüfte Besuchsdaten aus Bonblick in die deutsche BK-Umfrage.
@@ -39,6 +39,7 @@
   const date = fields.get("date") || "";
   const time = fields.get("time") || "";
   const method = fields.get("method") || "";
+  const advance = fields.get("advance") === "1";
   if (
     !/^\d{2,8}$/.test(restaurant) ||
     !/^20\d\d-\d\d-\d\d$/.test(date) ||
@@ -156,8 +157,8 @@
     .replace(/YYYY|JJJJ/g, year)
     .replace(/MM/g, month)
     .replace(/DD|TT/g, day);
-  if (!fillText(dateInput, dateInput?.type === "date" ? date : localDate))
-    missing.push("Datum");
+  const expectedDate = dateInput?.type === "date" ? date : localDate;
+  if (!fillText(dateInput, expectedDate)) missing.push("Datum");
 
   const hour = time.slice(0, 2);
   const timeValue = String(Number(hour) + 1);
@@ -209,16 +210,41 @@
     ))
   )
     missing.push("Uhrzeit");
-  if (method) {
-    const radio = document.querySelector(
+  const radio =
+    method &&
+    document.querySelector(
       `input[type="radio"][name="onf_q_rbi_order_method_enum"][value="${method}"]`,
     );
-    if (radio && !radio.checked) radio.click();
-    if (!radio?.checked) missing.push("Bestellweg");
-  } else missing.push("Bestellweg");
+  if (radio && !radio.checked) radio.click();
+  if (!radio?.checked) missing.push("Bestellweg");
+  if (missing.length) {
+    showStatus(`Bitte ergänze ${missing.join(", ")} und prüfe deine Angaben.`);
+    return;
+  }
+  const form = restaurantInput.form;
+  const next = form?.querySelector(
+    'button#buttonNext[type="submit"][name="forward_main-pager"]',
+  );
+  // Only advance the known receipt page, once per handoff. Never click a
+  // different button, retry a submission, or answer a feedback question.
+  if (
+    advance &&
+    next &&
+    !next.matches(':disabled, [aria-disabled="true"]') &&
+    dateInput?.form === form &&
+    timeField?.form === form &&
+    radio?.form === form &&
+    restaurantInput.value === restaurant &&
+    dateInput.value === expectedDate &&
+    timeField.value === timeValue &&
+    radio.checked &&
+    form.checkValidity() &&
+    !form.querySelector('[aria-invalid="true"]')
+  ) {
+    next.click();
+    return;
+  }
   showStatus(
-    missing.length
-      ? `Bitte ergänze ${missing.join(", ")} und prüfe deine Angaben.`
-      : "Besuchsdaten eingetragen. Prüfe die Angaben und fahre mit deinem Feedback fort.",
+    "Besuchsdaten eingetragen. Prüfe die Angaben und fahre mit deinem Feedback fort.",
   );
 })();

@@ -65,6 +65,61 @@ test("wiederholt die Uhrzeitauswahl, wenn die Umfrage den ersten Klick nicht üb
     w.close();
   }
 });
+for (const [label, params, extra, expected] of [
+  [
+    "mit vollständigem Bon und aktivierter Option",
+    "&method=6&advance=1",
+    "",
+    1,
+  ],
+  ["ohne Opt-in", "&method=6", "", 0],
+  ["ohne Bestellweg", "&advance=1", "", 0],
+  [
+    "mit unbeantwortetem Pflichtfeld",
+    "&method=6&advance=1",
+    '<input name="feedback" required>',
+    0,
+  ],
+]) {
+  test(`Bonseite: Weiter ${label}`, async () => {
+    const dom = new JSDOM(
+      form.replace(
+        "</form>",
+        `${extra}<button id="buttonNext" name="forward_main-pager" type="submit">Weiter</button></form>`,
+      ),
+      {
+        url:
+          SURVEY +
+          "#bonblick=1&restaurant=04217&date=2025-12-08&time=12:48" +
+          params,
+        runScripts: "outside-only",
+      },
+    );
+    try {
+      const w = dom.window;
+      let clicks = 0;
+      w.document.querySelector("form").addEventListener("submit", (event) => {
+        event.preventDefault();
+        ++clicks;
+        assert.equal(
+          w.document.querySelector('[name="dd_q_rbi_visit_time_enum"]').value,
+          "13",
+        );
+        assert.equal(w.location.hash, "");
+      });
+      await w.eval(script);
+      await w.eval(script);
+      assert.equal(clicks, expected);
+      assert.equal(
+        w.document.querySelector('[name="feedback"]')?.value ?? "",
+        "",
+      );
+    } finally {
+      dom.window.close();
+    }
+  });
+}
+
 test("lässt die Umfrage ohne Bonblick-Übergabe unberührt", async () => {
   const dom = new JSDOM(form, { url: SURVEY, runScripts: "outside-only" });
   try {

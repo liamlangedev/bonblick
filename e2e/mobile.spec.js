@@ -16,25 +16,46 @@ test("liest das Musterbild im mobilen Browser lokal und zeigt den zurückgegeben
       external.push(url.origin);
   });
   await page.goto("/");
+  await page.getByRole("button", { name: "Hilfe" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
   await page.getByRole("button", { name: "Mit Musterbon testen" }).click();
-  await expect(page.getByLabel("Restaurantnummer")).toHaveValue("04217", {
-    timeout: 60000,
-  });
-  await expect(page.getByLabel("Besuchsdatum")).toHaveValue("2025-12-08");
-  await expect(page.getByLabel("Uhrzeit")).toHaveValue("12:48");
-  await expect(page.getByLabel("Bestellweg")).toHaveValue("1");
-  await expect(
-    page.getByRole("button", { name: "BK-Umfrage öffnen" }),
-  ).toBeDisabled();
+  await expect(page.locator("#summary")).toHaveText(
+    "BK-04217 · 08.12.2025 · 12:48 Uhr",
+    { timeout: 60000 },
+  );
+  await expect(page.locator("#setup")).toBeHidden();
+  await expect(page.locator("#open-survey")).toBeHidden();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
     ),
   ).toBe(true);
-  await page.getByRole("button", { name: "So geht’s" }).click();
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await page.getByRole("button", { name: "Schließen" }).click();
   await page.goto("/#code=TEST-01234");
   await expect(page.locator("#code")).toHaveText("TEST-01234");
   expect(external).toEqual([]);
+});
+
+test("öffnet nach der Fotoauswahl mit aktivem Helfer direkt die vorausgefüllte Umfrage", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    document.addEventListener("DOMContentLoaded", () => {
+      document.documentElement.dataset.bonblickHelfer = "1";
+      document.dispatchEvent(new Event("bonblick-ready"));
+    });
+  });
+  await page.route("https://survey3.medallia.eu/**", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<p>Testumfrage</p>" }),
+  );
+  await page.goto("/");
+  await page.locator("#gallery").setInputFiles("site/media/musterbon.png");
+  await page.waitForURL("https://survey3.medallia.eu/**", { timeout: 60000 });
+  const handoff = new URLSearchParams(new URL(page.url()).hash.slice(1));
+  expect(Object.fromEntries(handoff)).toEqual({
+    bonblick: "1",
+    restaurant: "04217",
+    date: "2025-12-08",
+    time: "12:48",
+    method: "1",
+  });
 });

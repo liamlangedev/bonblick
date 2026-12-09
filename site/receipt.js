@@ -7,38 +7,73 @@ export function validDate(value) {
   return Number.isFinite(+date) && date.toISOString().slice(0, 10) === value;
 }
 
+function readDate(line, dates) {
+  // Mask dates before reading the time, so date digits cannot become hours.
+  const isoPattern = /\b20\d{2}-\d{2}-\d{2}\b/g;
+  line = line.replace(isoPattern, (iso) => {
+    if (validDate(iso)) dates.add(iso);
+    return " ";
+  });
+  // OCR can drop the faint dots on thermal paper. Accept whitespace only
+  // when the year has four digits, to avoid treating times as dates.
+  return line.replace(
+    /\b(\d{1,2})[.\s/-]+(\d{1,2})[.\s/-]+(20\d{2})\b|\b(\d{1,2})([./-])(\d{1,2})\5(\d{2})\b/g,
+    (_match, d1, m1, y1, d2, _separator, m2, y2) => {
+      const day = d1 || d2,
+        month = m1 || m2,
+        year = y1 || "20" + y2;
+      const iso = `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
+      if (validDate(iso)) dates.add(iso);
+      return " ";
+    },
+  );
+}
+
+function readTime(line, times) {
+  function add(hh, mm, meridiem) {
+    let hour = Number(hh);
+    if (hour > 23 || (meridiem && (hour < 1 || hour > 12))) return;
+    if (meridiem)
+      hour = (hour % 12) + (meridiem.toUpperCase() === "PM" ? 12 : 0);
+    times.add(`${String(hour).padStart(2, "0")}:${mm}`);
+  }
+  // A time marker allows missing separators, e.g. “1656 01 Uhr”.
+  const marked =
+    /(?:^|[^\d:.])(\d{1,2})[:.\s]?([0-5]\d)(?:[:.\s]?([0-5]\d))?\s*(AM|PM|Uhr)\b/gi;
+  const rest = line.replace(
+    marked,
+    (match, hour, minute, seconds, marker, offset) => {
+      // A damaged clock such as “04 5 25 PM” must not become “5:25 PM”.
+      if (/(?:^|[^\d./:\-])\d{1,2}[.:\s]*$/.test(line.slice(0, offset)))
+        return " ";
+      add(hour, minute, marker.toLowerCase() === "uhr" ? "" : marker);
+      return " ";
+    },
+  );
+  for (const [, hour, minute] of rest.matchAll(
+    /\b([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?\b/g,
+  ))
+    add(hour, minute);
+}
+
 export function parseReceipt(text) {
-  const lines = text.replace(/[\u00a0\t]/g, " ").split(/\r?\n/);
+  const restaurants = new Set(),
+    dates = new Set(),
+    times = new Set();
   const restaurantLabel =
     /\b(?:restaurant|store|filiale?|filial|standort|rest\.?)\s*(?:[-–.:# ]*(?:nummer|number|nr\.?|no\.?|id|#))?\s*[:#.\-]?\s*(\d{2,8})(?!\d)/i;
-  const restaurants = new Set();
-  const dates = new Set();
-  const times = new Set();
-  for (const line of lines) {
+  for (const line of text.replace(/[\u00a0\t]/g, " ").split(/\r?\n/)) {
     const restaurant =
       line.match(restaurantLabel)?.[1] ??
-      line.match(/\b(?:BK|Burger King)\s*#\s*(\d{2,8})\b/i)?.[1];
+      line.match(/\b(?:BK|Burger King)\s*[-–—#]\s*(\d{2,8})\b/i)?.[1];
     if (restaurant) restaurants.add(restaurant);
-    // Fiscal signatures and card authorizations often carry a second timestamp.
     if (
-      /TSE|Signatur|Zertifikat|Seriennummer|Transaktionsende|Transaktionsbeginn/i.test(
+      /TSE|Signatur|Zertifikat|Seriennummer|Transaktionsende|Transaktionsbeginn|\d{4}-\d{2}-\d{2}T\d{2}/i.test(
         line,
       )
     )
       continue;
-    for (const match of line.matchAll(
-      /\b(\d{1,2})([.\/-])(\d{1,2})\2(20\d{2}|\d{2})\b/g,
-    )) {
-      const [, day, , month, year] = match;
-      const iso = `${year.length === 2 ? "20" + year : year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
-      if (validDate(iso)) dates.add(iso);
-    }
-    for (const [iso] of line.matchAll(/\b20\d{2}-\d{2}-\d{2}\b/g))
-      if (validDate(iso)) dates.add(iso);
-    for (const [, hour, minute] of line.matchAll(
-      /\b([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?\b/g,
-    ))
-      times.add(`${hour.padStart(2, "0")}:${minute}`);
+    readTime(readDate(line, dates), times);
   }
   const methods = [
     ["1", /\b(?:kiosk|bestellterminal|self.?order)\b/i],

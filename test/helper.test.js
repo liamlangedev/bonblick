@@ -68,9 +68,13 @@ test("trägt das Profil in die Sternchenfragen und klickt durch", async () => {
     const clicks = clickNext(w);
     await w.eval(script);
     await new Promise((resolve) => setTimeout(resolve, 400));
-    const stars = [...w.document.querySelectorAll('input[name="q_rbi_rating"]')];
+    const stars = [
+      ...w.document.querySelectorAll('input[name="q_rbi_rating"]'),
+    ];
     assert.equal(stars.find((el) => el.checked)?.value, "4");
-    const choice = [...w.document.querySelectorAll('input[name="q_rbi_choice"]')];
+    const choice = [
+      ...w.document.querySelectorAll('input[name="q_rbi_choice"]'),
+    ];
     assert.equal(choice.filter((el) => el.checked).length, 1);
     // A required open question without a stored answer blocks the advance.
     assert.equal(clicks(), 0);
@@ -90,7 +94,10 @@ test("füllt auch offene Pflichtfelder im Zufallsmodus", async () => {
     const clicks = clickNext(w);
     await w.eval(script);
     await new Promise((resolve) => setTimeout(resolve, 500));
-    assert.ok(w.document.querySelector('textarea[name="q_rbi_comment"]').value.length > 3);
+    assert.ok(
+      w.document.querySelector('textarea[name="q_rbi_comment"]').value.length >
+        3,
+    );
     assert.ok(clicks() >= 1);
   } finally {
     w.close();
@@ -98,19 +105,39 @@ test("füllt auch offene Pflichtfelder im Zufallsmodus", async () => {
 });
 
 test("setzt das Bewertungsgitter auch bei unsichtbaren Radios und mehreren Zeilen", async () => {
-  const grid = `<main><form><fieldset><legend>Erforderlich Bitte bewerten Sie</legend>${["Bestellgenauigkeit", "Sauberkeit des Restaurants"]
-    .map((label, index) => `<div class="ratingGridRow"><span>${label}</span>${[1, 2, 3, 4, 5]
-      .map((n) => `<input type="radio" name="q_rbi_grid_${index}" value="${n}">`)
-      .join("")}</div>`)
-    .join("")}</fieldset><button id="buttonNext" name="forward_main-pager" type="submit">Weiter</button></form></main>`;
-  const profile = { ...defaultProfile(), ratings: { ...defaultProfile().ratings, order: 2, restaurant: 5 } };
+  const grid = `<main><form><fieldset><legend>Erforderlich Bitte bewerten Sie</legend>${[
+    "Bestellgenauigkeit",
+    "Sauberkeit des Restaurants",
+  ]
+    .map(
+      (label, index) =>
+        `<div class="ratingGridRow"><span>${label}</span>${[1, 2, 3, 4, 5]
+          .map(
+            (n) =>
+              `<input type="radio" name="q_rbi_grid_${index}" value="${n}">`,
+          )
+          .join("")}</div>`,
+    )
+    .join(
+      "",
+    )}</fieldset><button id="buttonNext" name="forward_main-pager" type="submit">Weiter</button></form></main>`;
+  const profile = {
+    ...defaultProfile(),
+    ratings: { ...defaultProfile().ratings, order: 2, restaurant: 5 },
+  };
   const dom = new JSDOM(grid, {
     url: `${SURVEY}#bonblick=1&restaurant=04217&date=2025-12-08&time=12:48&method=6&advance=0&return=0&p=${encodeProfile(profile)}`,
     runScripts: "outside-only",
   });
   const w = dom.window;
-  w.Element.prototype.getBoundingClientRect = () => ({ width: 100, height: 20 });
-  w.HTMLInputElement.prototype.getBoundingClientRect = () => ({ width: 0, height: 0 });
+  w.Element.prototype.getBoundingClientRect = () => ({
+    width: 100,
+    height: 20,
+  });
+  w.HTMLInputElement.prototype.getBoundingClientRect = () => ({
+    width: 0,
+    height: 0,
+  });
   try {
     await w.eval(script);
     const rows = [...w.document.querySelectorAll(".ratingGridRow")];
@@ -133,7 +160,12 @@ test("faehrt auf der feedless-Folgeseite mit der gespeicherten Sitzung fort", as
       "bonblick-survey-v1",
       JSON.stringify({
         started: Date.now(),
-        receipt: { restaurant: "04217", date: "2025-12-08", time: "12:48", method: "6" },
+        receipt: {
+          restaurant: "04217",
+          date: "2025-12-08",
+          time: "12:48",
+          method: "6",
+        },
         profile: defaultProfile(),
         auto: false,
         autoReturn: false,
@@ -143,8 +175,66 @@ test("faehrt auf der feedless-Folgeseite mit der gespeicherten Sitzung fort", as
     );
     await w.eval(script);
     await new Promise((resolve) => setTimeout(resolve, 300));
-    assert.equal(w.document.querySelectorAll('input[name="q_rbi_rating"]:checked').length, 1);
-    assert.match(w.document.querySelector("aside").textContent, /Profil eingetragen/);
+    assert.equal(
+      w.document.querySelectorAll('input[name="q_rbi_rating"]:checked').length,
+      1,
+    );
+    assert.match(
+      w.document.querySelector("aside").textContent,
+      /Profil eingetragen/,
+    );
+  } finally {
+    w.close();
+  }
+});
+
+test("waehlt keine Produkte zusammen mit 'My product is not shown here'", async () => {
+  const products = ["Whopper", "Big King", "My product is not shown here"];
+  const page = `<main><form><fieldset><legend>Erforderlich Welches Produkt haben Sie bestellt?</legend>${products
+    .map(
+      (label, index) =>
+        `<label><input type="checkbox" name="q_rbi_products" value="${index + 1}">${label}</label>`,
+    )
+    .join(
+      "",
+    )}</fieldset><button id="buttonNext" name="forward_main-pager" type="submit">Weiter</button></form></main>`;
+  const dom = new JSDOM(page, {
+    url: `${SURVEY}#bonblick=1&restaurant=04217&date=2025-12-08&time=12:48&method=6&advance=0&return=0&p=${encodeProfile({ ...defaultProfile(), products: ["Big King"] })}`,
+    runScripts: "outside-only",
+  });
+  const w = dom.window;
+  geometry(w);
+  try {
+    await w.eval(script);
+    const boxes = [
+      ...w.document.querySelectorAll('input[name="q_rbi_products"]'),
+    ];
+    const checked = boxes
+      .filter((el) => el.checked)
+      .map((el) => el.parentElement.textContent.trim());
+    assert.deepEqual(checked, ["Big King"]);
+  } finally {
+    w.close();
+  }
+});
+
+test("entfernt 'My product is not shown here', wenn ein Produkt gewaehlt wird", async () => {
+  const page = `<main><form><fieldset><legend>Erforderlich Welches Produkt haben Sie bestellt?</legend><label><input type="checkbox" name="q_rbi_products" value="1" checked>Whopper</label><label><input type="checkbox" name="q_rbi_products" value="9" checked>My product is not shown here</label></fieldset><button id="buttonNext" name="forward_main-pager" type="submit">Weiter</button></form></main>`;
+  const dom = new JSDOM(page, {
+    url: `${SURVEY}#bonblick=1&restaurant=04217&date=2025-12-08&time=12:48&method=6&advance=0&return=0&p=${encodeProfile({ ...defaultProfile(), products: ["Whopper"] })}`,
+    runScripts: "outside-only",
+  });
+  const w = dom.window;
+  geometry(w);
+  try {
+    await w.eval(script);
+    const boxes = [
+      ...w.document.querySelectorAll('input[name="q_rbi_products"]'),
+    ];
+    assert.deepEqual(
+      boxes.filter((el) => el.checked).map((el) => el.value),
+      ["1"],
+    );
   } finally {
     w.close();
   }

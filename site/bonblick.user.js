@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bonblick · BK-Formularhilfe
 // @namespace    https://liamlangedev.github.io/bonblick/
-// @version      1.1.3
+// @version      1.1.4
 // @updateURL    https://liamlangedev.github.io/bonblick/bonblick.user.js
 // @downloadURL  https://liamlangedev.github.io/bonblick/bonblick.user.js
 // @description  Trägt Besuchsdaten und dein gespeichertes Antwortprofil in die BK-Umfrage ein und holt den Validierungscode.
@@ -230,6 +230,8 @@
     input.blur();
   }
   const randomItem = (list) => list[Math.floor(Math.random() * list.length)];
+  const EXCLUSIVE =
+    /not shown here|nicht (?:hier )?(?:aufgeführt|gelistet|enthalten)|keines|keine der|sonstiges|andere|other|none/i;
   const ratingKey = (caption) => {
     if (/bestellgenauigkeit|genauigkeit/i.test(caption)) return "order";
     if (/sauberkeit|restaurant|hygiene/i.test(caption)) return "restaurant";
@@ -343,12 +345,21 @@
     }
 
     for (const els of boxGroups.values()) {
-      if (els.some((el) => el.checked)) continue;
+      // "My product is not shown here" schließt jede Produktwahl aus und umgekehrt.
+      const exclusive = (el) => EXCLUSIVE.test(labelOf(el));
+      const products = els.filter((el) => !exclusive(el));
       const wanted = profile.products || [];
-      const match = els.find((el) =>
+      const match = products.find((el) =>
         wanted.some((product) => labelOf(el).includes(product)),
       );
-      choose(match || (random ? randomItem(els) : els[0]));
+      if (match) {
+        for (const el of els.filter((el) => exclusive(el) && el.checked))
+          el.click();
+        if (!match.checked) choose(match);
+        continue;
+      }
+      if (els.some((el) => el.checked)) continue;
+      choose((random ? randomItem(products) : products[0]) || els[0]);
     }
   }
 
